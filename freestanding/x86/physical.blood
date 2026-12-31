@@ -1,33 +1,44 @@
 namespace x86.physical
 
 /// One state byte per frame at 0x6000. Initialize once on the boot CPU.
-/// The managed range [4 MiB, 20 MiB) excludes the loader and kernel.
+/// Reuse the BIOS ELF staging buffer at 0x10000 for descending frame addresses.
 @overflow(wrap)
 pub fn init() needs { x86.Mmio } {
     loop (i: u64 = 0) {
         if i == 4096 { break }
         x86.Mmio.write8(24576 + i, 0)
+        x86.Mmio.write64(65536 + i * 8, 0)
         continue(i + 1)
     }
 }
 
 @overflow(wrap)
-pub fn state(page: u64) -> u64 {
-    if page < 4194304 || page >= 20971520 || (page & 4095) != 0 { return 0 }
-    24576 + ((page - 4194304) >> 12)
-}
-
-/// Return a physical address, or zero on exhaustion. Contents are unspecified.
-@overflow(wrap)
-pub fn allocate() -> u64 needs { x86.Mmio } {
+pub fn state(page: u64) -> u64 needs { x86.Mmio } {
+    if page < 4194304 || (page & 4095) != 0 { return 0 }
     loop (i: u64 = 0) {
         if i == 4096 { return 0 }
-        let page = 4194304 + i * 4096
-        if x86.Mmio.read8(24576 + i) == 0 && x86.e820.usable(page, 4096) {
+        let current = x86.Mmio.read64(65536 + i * 8)
+        if current == page { return 24576 + i }
+        if current < page { return 0 }
+        continue(i + 1)
+    }
+}
+
+/// Fill slots lazily from high RAM, preserving addresses across releases.
+@overflow(wrap)
+pub fn allocate() -> u64 needs { x86.Mmio } {
+    loop (i: u64 = 0, ceiling: u64 = 4503599627370496) {
+        if i == 4096 { return 0 }
+        let record = 65536 + i * 8
+        let cached = x86.Mmio.read64(record)
+        if x86.Mmio.read8(24576 + i) == 0 {
+            let page = if cached == 0 { x86.e820.highest(ceiling) } else { cached }
+            if page == 0 { return 0 }
+            x86.Mmio.write64(record, page)
             x86.Mmio.write8(24576 + i, 1)
             return page
         }
-        continue(i + 1)
+        continue(i + 1, cached)
     }
 }
 

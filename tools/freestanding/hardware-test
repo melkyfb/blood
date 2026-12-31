@@ -80,6 +80,7 @@ boot 233 RAM memory
 disk "$tmp/system.elf" "$tmp/system.img"
 boot 233 HEAPVMAP system
 boot 233 HEAPVMAP system 8M
+boot 234 HEAPVMAP system 4096M
 boot 233 2 system 4M
 (args+=(-cpu qemu64,-nx); boot 233 N system)
 

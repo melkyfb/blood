@@ -8,12 +8,14 @@ pub fn main() -> u8 {
         if x86.e820.usable(18446744073709551615, 2) { return 52 }
         x86.physical.init()
         let first = x86.physical.allocate()
-        if !x86.e820.usable(4194304, 4096) {
-            if first != 0 || x86.heap.init() { return 117 }
+        // The high-memory fixture must exercise a physical address above 4 GiB.
+        if x86.Ports.in8(233) == 234 && first < 4294967296 { return 125 }
+        if first == 0 {
+            if x86.heap.init() { return 117 }
             return 50
         }
         let second = x86.physical.allocate()
-        if first == 0 || second == 0 || first == second { return 53 }
+        if !x86.e820.usable(first, 4096) || second == 0 || first == second { return 53 }
         if x86.physical.release(2097152) || x86.physical.release(4194305) { return 54 }
         if !x86.physical.release(first) || x86.physical.release(first) { return 55 }
         if x86.physical.allocate() != first { return 56 }

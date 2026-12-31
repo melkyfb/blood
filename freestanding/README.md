@@ -140,11 +140,15 @@ The separate direct loader does not provide this BIOS handoff.
 ## Dynamic physical pages
 
 Call x86.physical.init once on the BIOS boot CPU. The allocator tracks
-4096 frames with one byte each at 0x6000. First-fit allocation checks
-each candidate against E820 within [4 MiB, 20 MiB), above the entire boot
-identity map. Zero indicates exhaustion. A physical address is not a
-pointer until mapped. Release only pages you own. Operations require
-exclusive access and do not clear old contents.
+up to 4096 distinct frames with state bytes at 0x6000 and a descending
+address table in the retired BIOS ELF staging area at 0x10000. It searches
+enabled E820 RAM above the 4 MiB identity map, including memory above 4 GiB,
+and skips reserved overlays. Released frames are reused before the next
+lower frame is selected. The 4096 MiB QEMU test requires the first mapped
+frame to be above the 32-bit boundary. Zero indicates exhaustion of RAM
+or tracking slots. A physical address is not a pointer until mapped.
+Release only pages you own. Operations require exclusive access and do
+not clear old contents.
 
 ## Virtual page window
 
