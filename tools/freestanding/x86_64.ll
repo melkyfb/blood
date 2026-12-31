@@ -378,3 +378,21 @@ entry:
   %old = extractvalue { i64, i1 } %pair, 0
   ret i64 %old
 }
+
+define i64 @bfs_x64_role() #0 {
+entry:
+  %v = call i64 asm sideeffect "movq %gs:16, $0", "=r,~{memory}"()
+  ret i64 %v
+}
+
+define i64 @bfs_x64_result() #0 {
+entry:
+  %v = call i64 asm sideeffect "movq %gs:24, $0", "=r,~{memory}"()
+  ret i64 %v
+}
+
+define void @bfs_x64_yield_task() #0 {
+entry:
+  call void asm sideeffect "int $$48", "~{memory}"()
+  ret void
+}

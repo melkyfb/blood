@@ -227,3 +227,17 @@ Each secondary CPU indexes its own 12 KiB slot by MADT position. The
 first page holds the private GDT, GDTR, TSS and emergency stack. The
 remaining 8 KiB hold the normal stack. Each CPU loads TR and the shared
 IDT, returns from INT3 and checks STR before acknowledging startup.
+
+## Cooperative execution
+
+core.scheduler.next selects a one-bit task from a 64-bit ready mask.
+Each CPU in the SMP sample runs two stack contexts. Each context dispatches
+two cooperative counters for 64 steps each. The worker yields only after
+releasing its lock. The second context starts at blood_entry with role 1.
+The primary context reads zero until completion, then 256 plus the returned
+byte. Completed contexts cannot be resumed.
+
+Vector 48 saves all general-purpose registers and the CPU interrupt frame.
+GS points to per-CPU state and a private second stack within one 4 KiB page.
+This kernel-only ABI reserves GS and excludes floating point, SIMD, user
+mode, migration and separate address spaces.

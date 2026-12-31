@@ -7,6 +7,8 @@ _start:
     call install_segments
     call install_idt
     call enable_nx
+    xor %edi, %edi
+    call install_context
     call blood_entry
     outb %al, $0xe9
 1:  hlt
@@ -71,18 +73,18 @@ install_segments:
 .section .bss
 .balign 16
 idt:
-    .skip 48 * 16
+    .skip 49 * 16
 
 .section .rodata
 idtr:
-    .word 48 * 16 - 1
+    .word 49 * 16 - 1
     .quad idt
 
 .section .text
 install_idt:
     lea idt(%rip), %rdi
     lea vectors(%rip), %rax
-    mov $48, %ecx
+    mov $49, %ecx
 1:  mov %ax, (%rdi)
     movw $8, 2(%rdi)
     movw $0x8e00, 4(%rdi)       # Present, ring 0 interrupt gate
@@ -103,13 +105,15 @@ install_idt:
 .balign 8
 vectors:
 .set vector, 0
-.rept 48
+.rept 49
     pushq $vector
     jmp exception
     .balign 8
     .set vector, vector+1
 .endr
 exception:
+    cmpq $48, (%rsp)
+    je switch_context
     cmpq $32, (%rsp)
     jae pic_irq
     cmpq $3, (%rsp)
@@ -237,7 +241,8 @@ ap_long:
     jb 1b
 3:  hlt
     jmp 3b
-2:  imul $12288, %ecx, %ecx
+2:  lea 1(%rcx), %r8d
+    imul $12288, %ecx, %ecx
     lea ap_slots(%rip), %rdi
     add %rcx, %rdi
     lea 12288(%rdi), %rsp
@@ -269,6 +274,8 @@ ap_long:
     str %ax
     cmp $24, %ax
     jne 3b
+    mov %r8d, %edi
+    call install_context
     xor %ebp, %ebp
     movb $1, 0x5800(%rbx)
     # Shared test mailbox: start flag, spinlock, protected sum, completions.
@@ -285,3 +292,81 @@ wait_start:
 .balign 4096
 ap_slots:
     .skip 64 * 12288
+
+# GS-relative state lives below a private second stack on each processor.
+# 0: stack top, 8: suspended RSP, 16: current role, 24: completion byte.
+.section .bss
+.balign 4096
+contexts:
+    .skip 65 * 4096
+
+.section .text
+install_context:
+    lea contexts(%rip), %rax
+    shl $12, %rdi
+    add %rdi, %rax
+    lea 4096(%rax), %rdx
+    mov %rdx, (%rax)
+    xor %edx, %edx
+    mov $0xc0000101, %ecx
+    wrmsr
+    ret
+
+# Vector 48 and timer entry both supply a vector followed by an IRET frame.
+switch_context:
+    cmpq $0, %gs:16
+    jne save_context
+    cmpq $0, %gs:24
+    jne resume_context
+save_context:
+    push %rax
+    push %rbx
+    push %rcx
+    push %rdx
+    push %rsi
+    push %rdi
+    push %rbp
+    push %r8
+    push %r9
+    push %r10
+    push %r11
+    push %r12
+    push %r13
+    push %r14
+    push %r15
+
+    mov %gs:8, %rax
+    mov %rsp, %gs:8
+    xorq $1, %gs:16
+    test %rax, %rax
+    jz first_dispatch
+    mov %rax, %rsp
+    pop %r15
+    pop %r14
+    pop %r13
+    pop %r12
+    pop %r11
+    pop %r10
+    pop %r9
+    pop %r8
+    pop %rbp
+    pop %rdi
+    pop %rsi
+    pop %rdx
+    pop %rcx
+    pop %rbx
+    pop %rax
+
+resume_context:
+    add $8, %rsp
+    iretq
+first_dispatch:
+    mov %gs:0, %rsp
+    cld
+    call blood_entry
+    cli
+    movzbl %al, %eax
+    or $256, %eax
+    mov %rax, %gs:24
+    int $48
+    ud2
