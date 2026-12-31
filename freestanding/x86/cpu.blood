@@ -1,0 +1,26 @@
+namespace x86
+
+/// Instructions available at CPL0. Check CPUID before using optional features.
+pub extern service Cpu {
+    fn pause() = "bfs_x64_pause"
+    fn cpuid_eax(leaf: u32, subleaf: u32) -> u32 = "bfs_x64_cpuid_eax"
+    fn cpuid_ebx(leaf: u32, subleaf: u32) -> u32 = "bfs_x64_cpuid_ebx"
+    fn cpuid_ecx(leaf: u32, subleaf: u32) -> u32 = "bfs_x64_cpuid_ecx"
+    fn cpuid_edx(leaf: u32, subleaf: u32) -> u32 = "bfs_x64_cpuid_edx"
+    fn rdtsc() -> u64 = "bfs_x64_rdtsc"
+    fn lfence() = "bfs_x64_lfence"
+    fn sfence() = "bfs_x64_sfence"
+    fn mfence() = "bfs_x64_mfence"
+}
+
+/// Privileged operations. Enabling interrupts requires a working IDT.
+pub extern service Ring0 {
+    fn cli() = "bfs_x64_cli"
+    fn sti() = "bfs_x64_sti"
+    fn hlt() = "bfs_x64_hlt"
+    fn read_cr0() -> u64 = "bfs_x64_read_cr0"
+    fn read_cr2() -> u64 = "bfs_x64_read_cr2"
+    fn read_cr3() -> u64 = "bfs_x64_read_cr3"
+    fn read_cr4() -> u64 = "bfs_x64_read_cr4"
+    fn invlpg(address: u64) = "bfs_x64_invlpg"
+}

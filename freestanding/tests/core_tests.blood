@@ -1,0 +1,37 @@
+namespace core
+
+test "alignment rejects zero and non powers of two" {
+    assert !align.valid(0)
+    assert !align.valid(3)
+    assert align.valid(1)
+    assert align.aligned(4096, 4096)
+    assert !align.aligned(4097, 4096)
+    assert align.down(8191, 4096) == 4096
+    assert align.down(42, 0) == 42
+    assert align.down(18446744073709551615, 9223372036854775808) == 9223372036854775808
+}
+
+test "byte order and masks" {
+    assert endian.from_le16(52, 18) == 4660
+    assert endian.from_be16(18, 52) == 4660
+    assert endian.swap16(4660) == 13330
+    assert endian.swap32(305419896) == 2018915346
+    assert bits.low_byte(4660) == 52
+    assert bits.high_byte(4660) == 18
+    assert bits.contains_all(7, 5)
+    assert !bits.contains_all(7, 8)
+    assert bits.with_bits(1, 8) == 9
+    assert bits.without_bits(9, 8) == 1
+}
+
+test "range checks do not wrap and hex digits need no heap" {
+    assert math.fits(8, 0, 8)
+    assert !math.fits(9, 0, 8)
+    assert !math.fits(18446744073709551615, 1, 18446744073709551615)
+    assert math.min(8, 7) == 7
+    assert math.max(8, 7) == 8
+    assert format.hex_digit(0) == 48
+    assert format.hex_digit(9) == 57
+    assert format.hex_digit(10) == 65
+    assert format.hex_digit(255) == 70
+}

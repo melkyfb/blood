@@ -1,0 +1,10 @@
+namespace core.math
+
+pub fn min(a: u64, b: u64) -> u64 { if a < b { a } else { b } }
+pub fn max(a: u64, b: u64) -> u64 { if a > b { a } else { b } }
+
+/// A range of length zero may start exactly at the end.
+@overflow(wrap)
+pub fn fits(offset: u64, length: u64, capacity: u64) -> bool {
+    offset <= capacity && length <= capacity - offset
+}

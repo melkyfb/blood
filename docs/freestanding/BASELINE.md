@@ -113,7 +113,7 @@ BLOOD_FS_LD_SCRIPT=custom.ld "$BLOOD_FS_COMPILER" build --target freestanding-x6
 ```
 
 The compiler uses a temporary directory for the IR and invokes blood-freestanding-ld
-through PATH with separate arguments. Keep start.S and kernel.ld alongside
+through PATH with separate arguments. Keep start.S, kernel.ld and x86_64.ll alongside
 the driver. It depends on Bash, LLVM, Clang, GNU binutils and coreutils on the host.
 The output is published only after linking, by renaming within the same file
 system. The ELF is an image for bare-metal loading. Do not run it as a
@@ -145,7 +145,8 @@ Without BLOOD_FS_COMPILER, it uses the path compatible with the published releas
 
 The query profile for types and conditional selection remains Linux
 SysV x86-64. The exported modules use the bare-metal triple and noredzone.
-Do not use OS conditionals, FFI, host calls or modules requiring
+Use only the [x86 services](../../freestanding/README.md) for hardware FFI.
+Avoid OS conditionals, host calls and modules requiring
 the runtime. Dependency checking and final linking still belong to
 the blood-freestanding-ld driver. Export mode does not execute these steps.
 

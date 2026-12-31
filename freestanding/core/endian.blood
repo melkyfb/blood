@@ -1,0 +1,9 @@
+namespace core.endian
+
+pub fn from_le16(lo: u8, hi: u8) -> u16 { lo.to_u16() | (hi.to_u16() << 8) }
+pub fn from_be16(hi: u8, lo: u8) -> u16 { from_le16(lo, hi) }
+pub fn swap16(word: u16) -> u16 { (word >> 8) | (word << 8) }
+pub fn swap32(word: u32) -> u32 {
+    let pairs = ((word & 16711935) << 8) | ((word >> 8) & 16711935)
+    (pairs << 16) | (pairs >> 16)
+}

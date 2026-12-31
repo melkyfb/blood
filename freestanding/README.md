@@ -1,0 +1,61 @@
+# Blood Freestanding Core and x86-64
+
+This workspace builds a small kernel without the hosted standard library.
+Use the [fork toolchain](../docs/freestanding/BASELINE.md) on x86-64 Linux.
+Run these commands from the repository root with Clang and LLVM on PATH.
+
+```sh
+blood build --dev blood.drive.main -o "$PWD/.git/blood-fs"
+export BLOOD_FS_COMPILER="$PWD/.git/blood-fs"
+export PATH="$PWD/tools/freestanding:$PATH"
+export BLOOD_STD_STORE=0
+(cd freestanding/demo && "$BLOOD_FS_COMPILER" build --offline --target freestanding-x64 -o ../../demo.elf)
+tools/freestanding/disk demo.elf demo.img
+tools/freestanding/hardware-test
+```
+
+Use a new disk image path. Run the guest in QEMU only. The demo assumes
+ring 0, long mode, paging, no PCID, a page-aligned CR3 and a debug console
+at port 0xe9. The console normally returns 233 on reads. The demo checks
+CR0, CR3, CPUID and the port value, then writes B and F through Blood.
+The entry stub writes the return byte S and halts. The test repeats the
+boot with a readback of zero and expects the error byte 4 instead of BFS.
+
+## Portable Core
+
+The core package has no FFI or heap dependency. The local std package exposes
+only unsigned integer casts from the compiler. The test runner copies Core
+into a separate hosted package for assertions so the guest stays independent.
+
+| Module | Operations |
+| --- | --- |
+| core.align | Check power-of-two boundaries, test alignment and round down |
+| core.bits | Extract bytes, set and clear bits, test a mask |
+| core.endian | Construct 16-bit values and swap 16-bit or 32-bit words |
+| core.math | Minimum, maximum and overflow-safe range containment |
+| core.format | Format the low nibble as one uppercase ASCII hex digit |
+
+## Hardware access
+
+Declare the x86 package with `allow_ffi: true` and explicitly provide only
+the services your code needs. See [demo/main.blood](demo/main.blood).
+These services expose target-specific intrinsics through Blood's existing
+extern service ABI. The target linker checks the full LLVM declaration
+against [x86_64.ll](../tools/freestanding/x86_64.ll) before linking the
+required definitions. LLVM inlines the instructions during optimization.
+No new language syntax or compiler-wide intrinsic names are required.
+
+| Service | Operations | Preconditions |
+| --- | --- | --- |
+| x86.Cpu | PAUSE, CPUID, RDTSC, LFENCE, SFENCE, MFENCE | Check CPU features. RDTSC is not serializing. Each CPUID accessor runs a separate query. |
+| x86.Ring0 | CLI, STI, HLT, read CR0/2/3/4, INVLPG | Requires kernel privilege. Install an IDT before STI. HLT can resume. INVLPG affects the local CPU. |
+| x86.Ports | IN and OUT with u8, u16 or u32 data and u16 port numbers | Requires port permissions and hardware that supports the selected width. |
+
+The instructions carry side effects and a compiler memory clobber. A memory
+clobber does not replace a hardware fence. The service boundary expresses
+intent and types. It cannot establish the current privilege level or prevent
+faults. No exception handler is installed by the sample bootloader.
+
+The tests execute byte I/O in QEMU and check all six I/O encodings in
+disassembly. The example leaves interrupts masked. The remaining privileged
+instructions need separate tests with a kernel that handles exceptions.

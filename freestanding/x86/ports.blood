@@ -1,0 +1,11 @@
+namespace x86
+
+/// Each operation performs one I/O instruction. The caller must have port access.
+pub extern service Ports {
+    fn in8(port: u16) -> u8 = "bfs_x64_in8"
+    fn in16(port: u16) -> u16 = "bfs_x64_in16"
+    fn in32(port: u16) -> u32 = "bfs_x64_in32"
+    fn out8(port: u16, value: u8) = "bfs_x64_out8"
+    fn out16(port: u16, value: u16) = "bfs_x64_out16"
+    fn out32(port: u16, value: u32) = "bfs_x64_out32"
+}

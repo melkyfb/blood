@@ -1,0 +1,18 @@
+namespace demo
+
+/// The QEMU debug console returns 0xe9 on input. The startup stub emits the last byte.
+pub fn main() -> u8 {
+    provide { x86.Cpu, x86.Ring0, x86.Ports } {
+        x86.Ring0.cli()
+        x86.Cpu.pause()
+        if !core.bits.contains_all(x86.Ring0.read_cr0(), 2147483649) { return 49 }
+        if !core.align.aligned(x86.Ring0.read_cr3(), 4096) { return 50 }
+        if x86.Cpu.cpuid_eax(0, 0) == 0 { return 51 }
+        if x86.Ports.in8(233) != 233 { return 52 }
+        let word = core.endian.from_be16(66, 70)
+        x86.Ports.out8(233, core.bits.high_byte(word))
+        x86.Cpu.mfence()
+        x86.Ports.out8(233, core.bits.low_byte(word))
+        83
+    }
+}
