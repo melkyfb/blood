@@ -1,7 +1,7 @@
 namespace system
 
 pub fn main() -> u8 {
-    provide { x86.Mmio, x86.Ports } {
+    provide { x86.Mmio, x86.Ports, x86.Ring0 } {
         if x86.e820.count() == 0 { return 49 }
         if !x86.e820.usable(4194304, 4096) { return 50 }
         if x86.e820.usable(983040, 4096) { return 51 }
@@ -13,7 +13,20 @@ pub fn main() -> u8 {
         if x86.physical.release(2097152) || x86.physical.release(4194305) { return 54 }
         if !x86.physical.release(first) || x86.physical.release(first) { return 55 }
         if x86.physical.allocate() != first { return 56 }
-        x86.Ports.out8(233, 80)
+        if !x86.paging.init() || x86.paging.init() { return 57 }
+        let window: u64 = 6291456
+        if x86.paging.map(0, first) || x86.paging.map(6291457, first) { return 97 }
+        if !x86.paging.map(window, first) || x86.physical.release(first) { return 98 }
+        if x86.paging.map(window, second) || x86.paging.map(6295552, first) { return 99 }
+        x86.Mmio.write64(window, 123)
+        if x86.paging.unmap(window) != first || x86.paging.unmap(window) != 0 { return 100 }
+        if !x86.paging.map(window, second) { return 101 }
+        x86.Mmio.write64(window, 456)
+        if x86.paging.unmap(window) != second || !x86.paging.map(window, first) { return 102 }
+        if x86.Mmio.read64(window) != 123 { return 103 }
+        if x86.paging.unmap(window) != first { return 104 }
+        if !x86.physical.release(first) || !x86.physical.release(second) { return 105 }
+        x86.Ports.out8(233, 86)
         x86.Ports.out8(233, 77)
         x86.Ports.out8(233, 65)
         80

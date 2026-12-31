@@ -145,3 +145,14 @@ each candidate against E820 within [4 MiB, 20 MiB), above the entire boot
 identity map. Zero indicates exhaustion. A physical address is not a
 pointer until mapped. Release only pages you own. Operations require
 exclusive access and do not clear old contents.
+
+## Virtual page window
+
+With IF clear, x86.paging.init installs a 512-entry table at 0x8000 in
+the BIOS directory. Only 4 KiB supervisor read/write mappings in the
+6–8 MiB virtual window are accepted. Each physical allocation has at
+most one mapping through this API. Unmap returns the physical address
+and performs local INVLPG before release is possible. No SMP shootdown,
+user mappings, execute protection or address-space switching is provided.
+The system sample remaps one virtual address across two physical pages
+and verifies that the first page retained its original contents.
