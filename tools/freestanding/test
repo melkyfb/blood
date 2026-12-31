@@ -19,6 +19,8 @@ readelf -lW "$elf" | awk '
 END { exit (bad || code != 1 || stack != 1) }'
 test "$(nm "$elf" | awk '$3 == "_start" {print $1}')" = 0000000000200000
 test -z "$(nm -u "$elf")"
+objdump -d "$elf" > "$tmp/start.asm"
+for instruction in lgdt ltr lretq; do grep -w "$instruction" "$tmp/start.asm" >/dev/null; done
 objdump -d "$elf" | grep -q 'mov.*\$0x42,%al'
 sed 's/66/67/' "$src" > "$tmp/change.blood"
 ./build "$tmp/change.blood" "$tmp/second"

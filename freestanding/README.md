@@ -78,3 +78,10 @@ BAR0 at virtual address 0x400000. Missing or incompatible hardware produces
 checks the EDU identity and writes two patterns to its 32-bit liveness
 register. Each read must return the complement of the last write for the
 guest to emit `EDU`. The default disk image uses the original identity map.
+
+## Kernel descriptor tables
+
+Before entering Blood, the ELF startup code installs its own GDT, reloads
+CS (0x08), SS, DS and ES (0x10), then loads a 64-bit TSS (0x18).
+RSP0 uses the boot stack. IST1 reserves a separate 8 KiB exception stack.
+These structures serve the bootstrap processor only.
