@@ -228,7 +228,48 @@ ap_long:
     mov $1, %eax
     cpuid
     shr $24, %ebx
-    # One acknowledgement byte per initial APIC ID. No shared stack.
+    # Index by validated MADT order, never by a potentially sparse APIC ID.
+    xor %ecx, %ecx
+1:  cmp %bl, 0x5700(%rcx)
+    je 2f
+    inc %ecx
+    cmp $64, %ecx
+    jb 1b
+3:  hlt
+    jmp 3b
+2:  imul $12288, %ecx, %ecx
+    lea ap_slots(%rip), %rdi
+    add %rcx, %rdi
+    lea 12288(%rdi), %rsp
+    # Per-CPU GDT at +0, GDTR at +40, TSS at +64, IST1 below +4096.
+    lea gdt(%rip), %rsi
+    mov $3, %ecx
+    mov %rdi, %rbp
+    rep movsq
+    movw $39, 40(%rbp)
+    mov %rbp, 42(%rbp)
+    lea 64(%rbp), %rax
+    mov %rsp, 4(%rax)
+    lea 4096(%rbp), %rdx
+    mov %rdx, 36(%rax)
+    movw $104, 102(%rax)
+    movw $103, 24(%rbp)
+    mov %ax, 26(%rbp)
+    shr $16, %rax
+    mov %al, 28(%rbp)
+    movb $0x89, 29(%rbp)
+    mov %ah, 31(%rbp)
+    shr $16, %rax
+    mov %eax, 32(%rbp)
+    lgdt 40(%rbp)
+    mov $24, %ax
+    ltr %ax
+    lidt idtr(%rip)
+    int3
+    str %ax
+    cmp $24, %ax
+    jne 3b
+    xor %ebp, %ebp
     movb $1, 0x5800(%rbx)
     # Shared test mailbox: start flag, spinlock, protected sum, completions.
 wait_start:
@@ -250,3 +291,8 @@ ap_owned:
     lock incq 0x5918
 1:  hlt
     jmp 1b
+
+.section .bss
+.balign 4096
+ap_slots:
+    .skip 64 * 12288

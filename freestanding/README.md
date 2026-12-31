@@ -204,7 +204,7 @@ INIT and STARTUP IPIs. Each secondary CPU loads the shared page tables,
 enters long mode and signals its own ID at 0x5800 before waiting with IF
 clear. The bootstrap CPU checks every acknowledgement with a bounded wait.
 This is a virtual-machine bring-up test. It assumes QEMU delivery timing
-and homogeneous CPUs. Secondary CPUs have no scheduler, TSS or interrupt
+and homogeneous CPUs. Secondary CPUs have no external interrupt
 handlers and must not call the heap or change page tables.
 
 ## Shared counter test
@@ -220,3 +220,8 @@ load uses acquire ordering, a store uses release ordering and fetch_add
 returns the old value with acquire-release ordering. x86.lock returns
 false after the supplied attempt budget. Only a successful owner may call
 x86.unlock. The lock is non-recursive and does not mask interrupts.
+
+Each secondary CPU indexes its own 12 KiB slot by MADT position. The
+first page holds the private GDT, GDTR, TSS and emergency stack. The
+remaining 8 KiB hold the normal stack. Each CPU loads TR and the shared
+IDT, returns from INT3 and checks STR before acknowledging startup.
