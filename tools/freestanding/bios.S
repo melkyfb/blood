@@ -72,12 +72,53 @@ segment:
 
     # Identity map the first 4 MiB using two large pages.
     mov $0x1000, %edi
+.ifdef BLOOD_EDU
+    mov $4096, %ecx
+.else
     mov $3072, %ecx
+.endif
     rep stosl
     movl $0x2003, 0x1000
     movl $0x3003, 0x2000
     movl $0x83, 0x3000
     movl $0x200083, 0x3008
+.ifdef BLOOD_EDU
+    # Check the device ID and firmware memory decoding before using BAR0.
+    mov $0xcf8, %dx
+    mov $0x80002000, %eax
+    outl %eax, %dx
+    mov $0xcfc, %dx
+    inl %dx, %eax
+    cmp $0x11e81234, %eax
+    jne no_edu
+    mov $0xcf8, %dx
+    mov $0x80002004, %eax
+    outl %eax, %dx
+    mov $0xcfc, %dx
+    inw %dx, %ax
+    test $2, %al
+    jz no_edu
+    mov $0xcf8, %dx
+    mov $0x80002010, %eax
+    outl %eax, %dx
+    mov $0xcfc, %dx
+    inl %dx, %eax
+    test $0xfff, %eax
+    jnz no_edu
+    cmp $0x400000, %eax
+    jb no_edu
+    # Map one uncached page at 4 MiB (PWT + PCD with the default PAT).
+    or $0x1b, %eax
+    mov %eax, 0x4000
+    movl $0x4003, 0x3010
+    jmp paging
+no_edu:
+    mov $33, %al
+    out %al, $0xe9
+1:  hlt
+    jmp 1b
+paging:
+.endif
     mov %cr4, %eax
     or $0x20, %eax
     mov %eax, %cr4

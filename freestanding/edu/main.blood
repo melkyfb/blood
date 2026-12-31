@@ -1,0 +1,29 @@
+namespace edu
+
+/// Run only with the test loader and QEMU EDU at PCI 00:04.0.
+pub fn main() -> u8 {
+    provide { x86.Cpu, x86.Ports, x86.Mmio } {
+        // Exercise every width on scratch RAM at 3 MiB.
+        x86.Mmio.write8(3145728, 129)
+        if x86.Mmio.read8(3145728) != 129 { return 49 }
+        x86.Mmio.write16(3145728, 32769)
+        if x86.Mmio.read16(3145728) != 32769 { return 50 }
+        x86.Mmio.write32(3145728, 2147483649)
+        if x86.Mmio.read32(3145728) != 2147483649 { return 52 }
+        x86.Mmio.write64(3145728, 9223372036854775809)
+        if x86.Mmio.read64(3145728) != 9223372036854775809 { return 56 }
+        // EDU accepts only 32-bit transfers in its first 128 bytes.
+        let reg = core.address.register(4194304, 4096, 4, 4)
+        if reg == 0 { return 57 }
+        if (x86.Mmio.read32(4194304) & 65535) != 237 { return 65 }
+        x86.Ports.out8(233, 69)
+        x86.Mmio.write32(reg, 0)
+        x86.Cpu.mfence()
+        if x86.Mmio.read32(reg) != 4294967295 { return 66 }
+        x86.Ports.out8(233, 68)
+        x86.Mmio.write32(reg, 4294967295)
+        x86.Cpu.mfence()
+        if x86.Mmio.read32(reg) != 0 { return 67 }
+        85
+    }
+}

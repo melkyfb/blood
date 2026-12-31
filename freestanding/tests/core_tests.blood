@@ -35,3 +35,14 @@ test "range checks do not wrap and hex digits need no heap" {
     assert format.hex_digit(10) == 65
     assert format.hex_digit(255) == 70
 }
+
+test "device registers require a bounded naturally aligned access" {
+    assert address.register(4096, 16, 8, 8) == 4104
+    assert address.register(0, 16, 0, 1) == 0
+    assert address.register(4096, 16, 0, 0) == 0
+    assert address.register(4096, 16, 0, 3) == 0
+    assert address.register(4096, 16, 0, 16) == 0
+    assert address.register(4097, 16, 0, 4) == 0
+    assert address.register(4096, 15, 8, 8) == 0
+    assert address.register(18446744073709551615, 8, 2, 1) == 0
+}

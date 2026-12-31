@@ -1,1 +1,1 @@
-Workspace { members: ["std", "core", "x86", "demo"] }
+Workspace { members: ["std", "core", "x86", "demo", "edu"] }

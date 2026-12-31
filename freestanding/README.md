@@ -51,7 +51,7 @@ No new language syntax or compiler-wide intrinsic names are required.
 | x86.Ring0 | CLI, STI, HLT, read CR0/2/3/4, INVLPG | Requires kernel privilege. Install an IDT before STI. HLT can resume. INVLPG affects the local CPU. |
 | x86.Ports | IN and OUT with u8, u16 or u32 data and u16 port numbers | Requires port permissions and hardware that supports the selected width. |
 
-The instructions carry side effects and a compiler memory clobber. A memory
+The CPU and port instructions carry side effects and a compiler memory clobber. A memory
 clobber does not replace a hardware fence. The service boundary expresses
 intent and types. It cannot establish the current privilege level or prevent
 faults. No exception handler is installed by the sample bootloader.
@@ -59,3 +59,22 @@ faults. No exception handler is installed by the sample bootloader.
 The tests execute byte I/O in QEMU and check all six I/O encodings in
 disassembly. The example leaves interrupts masked. The remaining privileged
 instructions need separate tests with a kernel that handles exceptions.
+
+## Memory-mapped I/O
+
+Provide `x86.Mmio` for volatile reads and writes of 8, 16, 32 or 64 bits.
+Each call takes a mapped virtual address in bytes. Null and naturally
+misaligned accesses trap before touching memory. Use
+`core.address.register(base, size, offset, width)` to check the byte range
+and alignment first. A zero result indicates failure. The caller must verify
+the mapping, cache policy, permissions and device-specific register width.
+Volatile operations provide no atomicity or hardware fence guarantees.
+Use the ordering required by the device.
+
+The hardware test builds `freestanding/edu` and packages it with `disk --edu`.
+This optional BIOS path checks PCI 00:04.0 and maps the first page of EDU
+BAR0 at virtual address 0x400000. Missing or incompatible hardware produces
+`!` on the debug console. The guest tests all widths in scratch RAM at 3 MiB,
+checks the EDU identity and writes two patterns to its 32-bit liveness
+register. Each read must return the complement of the last write for the
+guest to emit `EDU`. The default disk image uses the original identity map.

@@ -152,4 +152,134 @@ entry:
   ret i64 %v
 }
 
+declare void @llvm.trap()
+
+define zeroext i8 @bfs_x64_mmio_read8(i64) #0 {
+entry:
+  %low = and i64 %0, 0
+  %aligned = icmp eq i64 %low, 0
+  %nonzero = icmp ne i64 %0, 0
+  %valid = and i1 %aligned, %nonzero
+  br i1 %valid, label %access, label %invalid
+invalid:
+  call void @llvm.trap()
+  unreachable
+access:
+  %p = inttoptr i64 %0 to ptr
+  %v = load volatile i8, ptr %p, align 1
+  ret i8 %v
+}
+
+define void @bfs_x64_mmio_write8(i64, i8 zeroext) #0 {
+entry:
+  %low = and i64 %0, 0
+  %aligned = icmp eq i64 %low, 0
+  %nonzero = icmp ne i64 %0, 0
+  %valid = and i1 %aligned, %nonzero
+  br i1 %valid, label %access, label %invalid
+invalid:
+  call void @llvm.trap()
+  unreachable
+access:
+  %p = inttoptr i64 %0 to ptr
+  store volatile i8 %1, ptr %p, align 1
+  ret void
+}
+
+define zeroext i16 @bfs_x64_mmio_read16(i64) #0 {
+entry:
+  %low = and i64 %0, 1
+  %aligned = icmp eq i64 %low, 0
+  %nonzero = icmp ne i64 %0, 0
+  %valid = and i1 %aligned, %nonzero
+  br i1 %valid, label %access, label %invalid
+invalid:
+  call void @llvm.trap()
+  unreachable
+access:
+  %p = inttoptr i64 %0 to ptr
+  %v = load volatile i16, ptr %p, align 2
+  ret i16 %v
+}
+
+define void @bfs_x64_mmio_write16(i64, i16 zeroext) #0 {
+entry:
+  %low = and i64 %0, 1
+  %aligned = icmp eq i64 %low, 0
+  %nonzero = icmp ne i64 %0, 0
+  %valid = and i1 %aligned, %nonzero
+  br i1 %valid, label %access, label %invalid
+invalid:
+  call void @llvm.trap()
+  unreachable
+access:
+  %p = inttoptr i64 %0 to ptr
+  store volatile i16 %1, ptr %p, align 2
+  ret void
+}
+
+define i32 @bfs_x64_mmio_read32(i64) #0 {
+entry:
+  %low = and i64 %0, 3
+  %aligned = icmp eq i64 %low, 0
+  %nonzero = icmp ne i64 %0, 0
+  %valid = and i1 %aligned, %nonzero
+  br i1 %valid, label %access, label %invalid
+invalid:
+  call void @llvm.trap()
+  unreachable
+access:
+  %p = inttoptr i64 %0 to ptr
+  %v = load volatile i32, ptr %p, align 4
+  ret i32 %v
+}
+
+define void @bfs_x64_mmio_write32(i64, i32) #0 {
+entry:
+  %low = and i64 %0, 3
+  %aligned = icmp eq i64 %low, 0
+  %nonzero = icmp ne i64 %0, 0
+  %valid = and i1 %aligned, %nonzero
+  br i1 %valid, label %access, label %invalid
+invalid:
+  call void @llvm.trap()
+  unreachable
+access:
+  %p = inttoptr i64 %0 to ptr
+  store volatile i32 %1, ptr %p, align 4
+  ret void
+}
+
+define i64 @bfs_x64_mmio_read64(i64) #0 {
+entry:
+  %low = and i64 %0, 7
+  %aligned = icmp eq i64 %low, 0
+  %nonzero = icmp ne i64 %0, 0
+  %valid = and i1 %aligned, %nonzero
+  br i1 %valid, label %access, label %invalid
+invalid:
+  call void @llvm.trap()
+  unreachable
+access:
+  %p = inttoptr i64 %0 to ptr
+  %v = load volatile i64, ptr %p, align 8
+  ret i64 %v
+}
+
+define void @bfs_x64_mmio_write64(i64, i64) #0 {
+entry:
+  %low = and i64 %0, 7
+  %aligned = icmp eq i64 %low, 0
+  %nonzero = icmp ne i64 %0, 0
+  %valid = and i1 %aligned, %nonzero
+  br i1 %valid, label %access, label %invalid
+invalid:
+  call void @llvm.trap()
+  unreachable
+access:
+  %p = inttoptr i64 %0 to ptr
+  store volatile i64 %1, ptr %p, align 8
+  ret void
+}
+
 attributes #0 = { alwaysinline nounwind noredzone }

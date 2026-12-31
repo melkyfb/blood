@@ -17,6 +17,7 @@ export BLOOD_STD_STORE=0
     cd freestanding
     "$BLOOD_FS_COMPILER" check
     "$BLOOD_FS_COMPILER" lint
+    (cd edu; "$BLOOD_FS_COMPILER" build --offline --target freestanding-x64 -o "$tmp/edu.elf")
     cd demo
     "$BLOOD_FS_COMPILER" build --offline --target freestanding-x64 -o "$tmp/demo.elf"
 )
@@ -54,15 +55,22 @@ args=()
 if [[ -n ${QEMU_DATA:-} ]]; then args+=(-L "$QEMU_DATA" -bios "$QEMU_BIOS"); fi
 disk "$tmp/demo.elf" "$tmp/demo.img"
 boot() {
-    local status=0
+    local status=0 sample=$3
     timeout 4s qemu-system-x86_64 "${args[@]}" -accel tcg -m 64M -nodefaults \
         -display none -no-reboot -nic none -boot c \
-        -drive file="$tmp/demo.img",format=raw,if=ide \
-        -chardev file,id=log,path="$tmp/debug-$1" \
+        -drive file="$tmp/$sample.img",format=raw,if=ide \
+        -chardev file,id=log,path="$tmp/debug-$sample-$1" \
         -device isa-debugcon,chardev=log,iobase=233,readback="$1" || status=$?
     [[ $status == 124 ]]
-    printf %s "$2" | cmp - "$tmp/debug-$1"
-    echo "PASS: port 0xe9 read $1, guest emitted $2"
+    printf %s "$2" | cmp - "$tmp/debug-$sample-$1"
+    echo "PASS: $sample port 0xe9 read $1, guest emitted $2"
 }
-boot 233 BFS
-boot 0 4
+boot 233 BFS demo
+boot 0 4 demo
+
+test -z "$(nm -u "$tmp/edu.elf")"
+disk --edu "$tmp/edu.elf" "$tmp/edu.img"
+args+=(-machine pc)
+boot 0 '!' edu
+args+=(-device edu,addr=04.0)
+boot 233 EDU edu
