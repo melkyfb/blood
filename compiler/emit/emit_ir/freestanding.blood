@@ -1,0 +1,31 @@
+/// Experimental integer-only IR export. The query still uses the SysV x64 layout.
+namespace blood.emit;
+
+/// Resolve the entry through the same ABI and symbol tables as the hosted entry.
+priv fn freestanding_entry(prog: blood.query.ClosedBundle, link: NativeLinkSpec, emitter: compiler.UnitEmitterId) -> EmittedUnit fails { EmitFault } {
+    let .Main { entry_unit, .. } = prog.entry else {
+        fail EmitFault.BodyGap { item: "freestanding-x64", reason: "expected a program entry" }
+    }
+    if link.c_sources.len() != 0 || link.units.len() != 0 || link.inputs.native_objs.len() != 0
+        || link.inputs.libs.len() != 0 || link.inputs.frameworks.len() != 0 || link.inputs.ld_flags.len() != 0 {
+        fail EmitFault.BodyGap { item: "freestanding-x64", reason: "native link inputs are unsupported" }
+    }
+    let consts = Map.with_capacity<blood.Hash, blood.link.UnitId>(prog.consts.len())
+    for c in prog.consts { consts.insert(c.baked.def, c.id) }
+    let cache = Map.new<blood.link.UnitId, ResolvedCallee>()
+    let rc = emit_resolve_callee_with(prog, entry_unit, consts, mut cache)?
+    let idx = rc.abi.return_type.to_u64()
+    if rc.failure is .Some(_) || rc.abi.caller_site || rc.abi.params.len() != 0
+        || idx >= rc.abi.types.len() || !(rc.abi.types[idx] is .Scalar(.U8)) {
+        fail EmitFault.BodyGap { item: "freestanding-x64", reason: "expected an infallible main() -> u8" }
+    }
+    let syms = emit_unit_syms(prog.units[entry_unit].id, emit_program_label_map(prog))?
+    let sym = syms.fn_sym.raw
+    let ir = compiler.target_header(.X86_64Linux, compiler.FREESTANDING_X64)
+    ir.push("declare hidden fastcc i8 $sym()\n")
+    ir.push("define i8 @blood_entry() nounwind noredzone {\n")
+    ir.push("  %value = call fastcc i8 $sym()\n  ret i8 %value\n}\n")
+    let bytes_hex = emit_bytes_hex(ir)
+    let key = emit_entry_unit_key(false, emitter, bytes_hex)
+    EmittedUnit { name: "freestanding", ir, key, bytes_hex, shared: [] }
+}

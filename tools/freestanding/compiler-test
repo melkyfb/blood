@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Use an absolute path to the modified compiler. Do not silently use the release.
+set -euo pipefail
+: "${BLOOD_FS_COMPILER:?set BLOOD_FS_COMPILER to the fork binary}"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+unset BLOOD_DB
+export BLOOD_CPU=generic
+mkdir "$tmp/sample"
+cd "$tmp/sample"
+cat > package.blood <<'PKG'
+Package {
+    name: "sample"
+    version: "0.1.0"
+    entry: "sample.main"
+}
+PKG
+echo 'namespace sample
+pub fn main() -> u8 { 68 }' > main.blood
+build() { "$BLOOD_FS_COMPILER" build --offline "$@"; }
+for target in freestanding-x64 x86_64-unknown-none-elf; do
+    build --target "$target" --emit ir -o "../$target"
+    dir="../$target"
+    grep -Fxq 'schema: blood.freestanding.ir.v1' "$dir/MANIFEST.txt"
+    grep -Fxq 'target: x86_64-unknown-none-elf' "$dir/MANIFEST.txt"
+    grep -q '^define i8 @blood_entry() nounwind noredzone' "$dir"/*-freestanding.ll
+    for shard in "$dir"/*.ll; do
+        grep -Fxq 'target triple = "x86_64-unknown-none-elf"' "$shard"
+        if grep -Eq 'PIC Level|PIE Level|^define .*@main\(' "$shard"; then exit 1; fi
+    done
+    grep -Eq '^define .*noredzone' "$dir"/*-shard_*.ll
+    test ! -e "$dir/bootstrap.sh"
+    llvm-link "$dir"/*.ll -o "$dir/linked.bc"
+    opt -passes=verify -disable-output "$dir/linked.bc"
+done
+build --emit ir -o ../host
+test -e ../host/bootstrap.sh
+grep -Fxq 'schema: b2.seed.ir.v1' ../host/MANIFEST.txt
+if build --target freestanding-x64 -o ../unexpected >../log 2>&1; then exit 1; fi
+test ! -e ../unexpected
+grep -q freestanding-x64 ../log
+echo 'namespace sample
+pub fn main() {}' > main.blood
+if build --emit ir --target freestanding-x64 -o ../invalid >../log 2>&1; then exit 1; fi
+grep -Fq 'expected an infallible main() -> u8' ../log || { cat ../log; exit 1; }
+echo 'PASS: freestanding aliases, hosted export and invalid requests'

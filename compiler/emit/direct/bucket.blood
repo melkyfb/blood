@@ -48,6 +48,7 @@ pub struct DirectBuiltShard {
 /// Shared emission context built by `emit_direct_worker_ctx_from_table` and borrowed by
 /// lowering lanes, direct bucket calls, and dev projection.
 pub struct DirectWorkerCtx {
+    platform: compiler.ShardPlatform = .Default
     debug_labels: Map<blood.link.LayoutId, str> = Map.new()
     target: str, emitter: compiler.UnitEmitterId,
     opts: blood.link.UnitDirectOptions, rt_table: Vec<compiler.UnitRtDecl>, rt_by_name: Map<str, blood.link.UnitId>, env: blood.link.DirectEmitEnv,
@@ -141,7 +142,7 @@ priv fn emit_direct_worker_ctx_from_table(move table: EmitFrozenTable) -> Direct
     }
     let debug_labels = Map.new<blood.link.LayoutId, str>()
     for (id, name) in table.debug_labels { debug_labels.insert(id, name.clone()) }
-    DirectWorkerCtx { debug_labels, target: target_str, emitter, opts, rt_table, rt_by_name: decode_rt_by_name, env }
+    DirectWorkerCtx { platform: table.platform, debug_labels, target: target_str, emitter, opts, rt_table, rt_by_name: decode_rt_by_name, env }
 }
 
 /// Resolve a readable diagnostic label for `id` on error paths, falling back to `fallback` when
@@ -559,12 +560,12 @@ priv fn emit_direct_run_bucket_core(
     try { emit_mirror_shard_consts(mut assembly, move job.const_mirrors)? } catch {
         compiler.BodyGap { reason } => fail EmitFault.BodyGap { item: sname.clone(), reason }
     }
-    if compiler.target_from_triple(ctx.target) is .Some(lt) {
+    if ctx.platform is .Default && compiler.target_from_triple(ctx.target) is .Some(lt) {
         try { compiler.shard_add_elf_pie_flags(mut assembly, lt, ctx.opts.rt_mode)? } catch {
             compiler.BodyGap { reason } => fail EmitFault.BodyGap { item: sname.clone(), reason }
         }
     }
-    let shard_ir = try { compiler.shard_finish(assembly, compiler.ShardConfig { target: ctx.target.clone() })? } catch {
+    let shard_ir = try { compiler.shard_finish(assembly, compiler.ShardConfig { target: ctx.target.clone(), platform: ctx.platform })? } catch {
         compiler.BodyGap { reason } => fail EmitFault.BodyGap { item: sname.clone(), reason }
     }
     let bytes_hex = emit_bytes_hex(shard_ir)

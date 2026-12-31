@@ -1565,7 +1565,8 @@ fn qv2_artifacts(
             release_session_for_emit(mut cs, mut link)
             blood.drive_core.advance_span(mut prof, mut phase, .Emit)
             let report = try {
-                blood.emit.emit_ir_export(mut disk, library_prog, env.identity.emitter, root.name, triple, out, root.native)?
+                let export_target = if freestanding_ir_request(env.cmd) { compiler.FREESTANDING_X64 } else { triple.clone() }
+                blood.emit.emit_ir_export(mut disk, library_prog, env.identity.emitter, root.name, export_target, out, root.native)?
             } catch {
                 ef => fail HostRefusal { text: blood.diag.render_fault(blood.emit.emit_fault_to_fault(ef, root.name), .Compact) }
             }

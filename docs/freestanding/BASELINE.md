@@ -88,3 +88,41 @@ acontece na montagem do disco e o setor de boot confia nos bytes lidos.
 O formato aceita até 32 KiB de ELF e dois segmentos PT_LOAD ordenados
 RX e RW entre 2 e 4 MiB com endereços físicos e virtuais iguais. A paginação
 inicial é RWX. A imagem é para testes em VM, sem suporte UEFI ou Limine.
+
+## Exportação experimental pelo compilador do fork
+
+A partir da raiz do fork, com as ferramentas LLVM no PATH e BLOOD_CC
+configurado, gere o compilador e valide os exemplos sem biblioteca padrão.
+
+```sh
+blood build --dev blood.drive.main -o "$PWD/.git/blood-fs"
+export BLOOD_FS_COMPILER="$PWD/.git/blood-fs"
+export BLOOD_STD_STORE=0
+tools/freestanding/compiler-test
+tools/freestanding/build examples/bare-metal/functions.blood functions.elf
+tools/freestanding/boot-test
+```
+
+Em um pacote Blood com entrada infalível e retorno u8, o comando
+`"$BLOOD_FS_COMPILER" build --target freestanding-x64 --emit ir -o ir`
+aceita também o nome x86_64-unknown-none-elf. Use uma pasta nova.
+O compilador resolve o símbolo da entrada pela ABI e exporta a ponte
+blood_entry junto aos módulos da aplicação. O manifesto tem a versão
+blood.freestanding.ir.v1. O driver consome esses módulos diretamente.
+Sem BLOOD_FS_COMPILER, ele usa a rota compatível com a versão publicada.
+
+O perfil de consulta para tipos e seleção condicional continua sendo Linux
+SysV x86-64. Os módulos exportados usam o triple bare metal e noredzone.
+Não use condicionais de SO, FFI, chamadas ao host ou módulos que exijam
+o runtime. A verificação de dependências e a ligação final ainda pertencem
+a tools/freestanding/build. O modo de exportação não executa esses passos.
+
+## Sincronização com anomalyco/blood
+
+A primeira atualização incorpora dev até b9ec6af1e4807c8de00e032aa578545a73744a26.
+O hook local em .git/hooks/pre-commit corresponde a tools/freestanding/hooks/pre-commit.
+Ele precisa de rede, busca upstream/dev e confere se HEAD ou um dos pais
+da integração contém essa revisão. Quando dev avança, integrar em uma branch
+de sincronização com `git merge --no-ff --no-commit upstream/dev`, validar
+e concluir com `git commit`. O hook não altera o índice. Um clone novo
+não instala hooks automaticamente.

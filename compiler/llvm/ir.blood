@@ -80,8 +80,9 @@ priv fn push_ir_placement(mut out: str, placement: FnPlacement, cold: bool) {
 /// hot loop never straddles a cache line across unrelated edits. A `@cold` or `FnPlacement.Cold`
 /// body is not hot, so it keeps the default alignment. An `available_externally` copy is never
 /// placed: it emits no code.
-priv fn push_ir_fn_def(mut out: str, d: IrFnDef, placed: bool, placement: FnPlacement) {
+priv fn push_ir_fn_def(mut out: str, d: IrFnDef, placed: bool, placement: FnPlacement, platform: ShardPlatform = .Default) {
     out.push("define "); out.push(ir_linkage_word(d.linkage)); out.push("fastcc "); out.push(d.ret); out.push(" "); out.push(d.sym); out.push("("); out.push(d.params); out.push(") "); out.push(d.attrs)
+    if platform is .FreestandingX64 { out.push("noredzone ") }
     if d.cold { out.push("cold noinline ") }
     if placed && !(d.linkage is IrLinkage.AvailableExternally) {
         push_ir_placement(mut out, placement, d.cold)
@@ -217,9 +218,14 @@ pub fn ir_glue_decl(d: IrGlueDef) -> str {
 pub fn ir_glue_comdat(d: IrGlueDef) -> str { "$$${d.sym} = comdat any\n" }
 pub fn ir_glue_comdat_key(d: IrGlueDef) -> str { "$$${d.sym}" }
 
+/// The IR export may select a bare-metal module while retaining the SysV layout.
+@derive(Copy)
+pub enum ShardPlatform { Default, FreestandingX64 }
+pub const FREESTANDING_X64: str = "x86_64-unknown-none-elf"
+
 /// UnitInput already carries its selected runtime declarations. The driver supplies only
 /// the target triple; partitioning stays separate so one-unit test caching is unchanged.
-pub struct ShardConfig { target: str }
+pub struct ShardConfig { target: str, platform: ShardPlatform = .Default }
 /// What a `RowKind.Declare` record declares, stated by the writer that wrote it: a compiler-owned
 /// runtime function or intrinsic, a user `extern` function, an `@c_symbol` function-address
 /// placeholder, or a real external global. The three function/symbol kinds rank strictly —
@@ -960,13 +966,18 @@ pub fn shard_finish(assembly: ShardAssembly, cfg: ShardConfig) -> str fails { Bo
     for i in 0..ng { tags.push((i << 2u64) | 2u64) }
     tags.sort_by(|a: u64, b: u64| -> Ordering { std.text.cmp(shard_tag_key(a, rkeys, fkeys, gkeys), shard_tag_key(b, rkeys, fkeys, gkeys)) })
     let out = str_cap_seed(cap, "source_filename = \"blood\"\n")
-    push_target_header(mut out, target, cfg.target)
+    if cfg.platform is .FreestandingX64 {
+        if !(target is .X86_64Linux) { fail BodyGap { reason: "freestanding requires SysV x86-64" } }
+        push_target_header(mut out, target, FREESTANDING_X64)
+    } else {
+        push_target_header(mut out, target, cfg.target)
+    }
     for i in 0..tags.len() {
         let tag = tags[i]
         let kind = tag & 3u64
         let idx = tag >> 2u64
         if kind == 1u64 {
-            push_ir_fn_def(mut out, fvals[idx], true, shard_placement(fkeys[idx]))
+            push_ir_fn_def(mut out, fvals[idx], true, shard_placement(fkeys[idx]), cfg.platform)
         } else if kind == 2u64 {
             push_ir_glue_def(mut out, gvals[idx])
         } else {
