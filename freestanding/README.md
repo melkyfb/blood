@@ -198,3 +198,11 @@ bootstrap processor. It maps the local xAPIC at 8 MiB through the page
 table at 0x9000, checks the hardware ID and enables the controller with
 spurious vector 255. Keep interrupts disabled. This sample does not
 install external APIC interrupt handlers or change the PIC routing.
+
+The QEMU PC sample copies a SIPI trampoline to 0xa000 and sends directed
+INIT and STARTUP IPIs. Each secondary CPU loads the shared page tables,
+enters long mode and signals its own ID at 0x5800 before parking with IF
+clear. The bootstrap CPU checks every acknowledgement with a bounded wait.
+This is a virtual-machine bring-up test. It assumes QEMU delivery timing
+and homogeneous CPUs. Secondary CPUs have no scheduler, TSS or interrupt
+handlers and must not call the heap or change page tables.

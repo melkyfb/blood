@@ -6,6 +6,7 @@ pub fn main() -> u8 {
         let count = x86.acpi.discover()
         if count == 0 { return 48 }
         if !x86.apic.init() || x86.apic.init() { return 65 }
+        if !x86.apic.start(count) { return 66 }
         (48 + count).to_u8()
     }
 }

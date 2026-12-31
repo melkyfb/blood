@@ -26,3 +26,44 @@ pub fn init() -> bool needs { x86.Cpu, x86.Ring0, x86.Mmio } {
 pub fn id() -> u8 needs { x86.Mmio } {
     (x86.Mmio.read32(8388640) >> 24).to_u8()
 }
+
+@overflow(wrap)
+fn idle() -> bool needs { x86.Mmio, x86.Cpu } {
+    loop (i: u64 = 0) {
+        if (x86.Mmio.read32(8389376) & 4096) == 0 { return true }
+        if i == 100000 { return false }
+        x86.Cpu.pause()
+        continue(i + 1)
+    }
+}
+
+fn send(target: u8, command: u32) -> bool needs { x86.Mmio, x86.Cpu } {
+    if !idle() { return false }
+    x86.Mmio.write32(8389392, target.to_u32() << 24)
+    x86.Mmio.write32(8389376, command)
+    idle()
+}
+
+/// QEMU PC only. Send directed INIT and SIPI and wait for long-mode entry.
+@overflow(wrap)
+pub fn start(count: u64) -> bool needs { x86.Mmio, x86.Ring0, x86.Cpu } {
+    if count == 0 || count > 64 || !x86.e820.usable(40960, 4096) { return false }
+    let boot = id()
+    x86.Ring0.prepare_ap()
+    loop (i: u64 = 0, seen: bool = false) {
+        if i == count { return seen }
+        let target = x86.Mmio.read8(22272 + i)
+        if target == boot { continue(i + 1, true) }
+        let ack = 22528 + target.to_u64()
+        x86.Mmio.write8(ack, 0)
+        if !send(target, 50432) { return false }
+        if !send(target, 17930) { return false }
+        loop (attempt: u64 = 0) {
+            if x86.Mmio.read8(ack) == 1 { break }
+            if attempt == 1000000 { return false }
+            x86.Cpu.pause()
+            continue(attempt + 1)
+        }
+        continue(i + 1, seen)
+    }
+}

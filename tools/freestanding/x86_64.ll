@@ -327,3 +327,10 @@ entry:
   %v = or i64 %upper, %low
   ret i64 %v
 }
+
+declare void @bfs_prepare_ap()
+define void @bfs_x64_prepare_ap() #0 {
+entry:
+  call void @bfs_prepare_ap()
+  ret void
+}

@@ -183,3 +183,52 @@ enable_nx:
     or $0x800, %eax
     wrmsr
 1:  ret
+
+# Copy a position-independent SIPI entry to physical page 10 on demand.
+.section .text
+.global bfs_prepare_ap
+bfs_prepare_ap:
+    lea ap_start(%rip), %rsi
+    mov $0xa000, %edi
+    mov $(ap_end-ap_start), %ecx
+    rep movsb
+    mfence
+    ret
+
+.code16
+ap_start:
+    cli
+    cld
+    xor %ax, %ax
+    mov %ax, %ds
+    lgdtl 0xa000+(ap_gdtr-ap_start)
+    mov $0x20, %eax
+    mov %eax, %cr4
+    mov $0x1000, %eax
+    mov %eax, %cr3
+    mov $0xc0000080, %ecx
+    rdmsr
+    or $0x900, %eax
+    wrmsr
+    mov %cr0, %eax
+    or $0x80000001, %eax
+    mov %eax, %cr0
+    ljmpl $8, $ap_long
+ap_gdtr:
+    .word gdtr-gdt-1
+    .long gdt
+ap_end:
+
+.code64
+ap_long:
+    mov $16, %ax
+    mov %ax, %ds
+    mov %ax, %es
+    mov %ax, %ss
+    mov $1, %eax
+    cpuid
+    shr $24, %ebx
+    # One acknowledgement byte per initial APIC ID. No shared stack.
+    movb $1, 0x5800(%rbx)
+1:  hlt
+    jmp 1b
