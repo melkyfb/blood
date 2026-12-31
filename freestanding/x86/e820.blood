@@ -1,0 +1,30 @@
+namespace x86.e820
+
+/// Legacy BIOS handoff. Invalid or missing maps have no entries.
+pub fn count() -> u64 needs { x86.Mmio } {
+    if x86.Mmio.read32(20480) != 1397571920 { return 0 }
+    let n = x86.Mmio.read32(20484).to_u64()
+    if n > 64 { 0 } else { n }
+}
+
+/// Require full containment. Any overlapping reserved entry vetoes the range.
+@overflow(wrap)
+pub fn usable(base: u64, size: u64) -> bool needs { x86.Mmio } {
+    let end = base + size
+    if end <= base { return false }
+    let n = count()
+    loop (i: u64 = 0, found: bool = false) {
+        if i == n { return found }
+        let entry = 20488 + i * 24
+        let start = x86.Mmio.read64(entry)
+        let length = x86.Mmio.read64(entry + 8)
+        let limit = start + length
+        if (x86.Mmio.read32(entry + 20) & 1) == 0 || length == 0 { continue(i + 1, found) }
+        if limit < start { return false }
+        if start < end && base < limit {
+            if x86.Mmio.read32(entry + 16) != 1 { return false }
+            if start <= base && end <= limit { continue(i + 1, true) }
+        }
+        continue(i + 1, found)
+    }
+}

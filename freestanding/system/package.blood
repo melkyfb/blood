@@ -1,0 +1,5 @@
+Package {
+    name: "system"
+    entry: "system.main"
+    deps: [Dep { name: "core" }, Dep { name: "x86", allow_ffi: true }]
+}

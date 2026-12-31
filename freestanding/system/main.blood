@@ -1,0 +1,13 @@
+namespace system
+
+pub fn main() -> u8 {
+    provide { x86.Mmio, x86.Ports } {
+        if x86.e820.count() == 0 { return 49 }
+        if !x86.e820.usable(4194304, 4096) { return 50 }
+        if x86.e820.usable(983040, 4096) { return 51 }
+        if x86.e820.usable(18446744073709551615, 2) { return 52 }
+        x86.Ports.out8(233, 77)
+        x86.Ports.out8(233, 65)
+        80
+    }
+}

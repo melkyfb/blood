@@ -126,3 +126,13 @@ check for zero, resolve the address, then replace the bitmap with
 `core.frames.take` using the same snapshot. Return a live token to its
 original bitmap with `core.frames.release`. The caller must serialize
 updates, prevent stale token reuse and clear pages before sharing them.
+
+## BIOS memory map
+
+The disk loader queries INT 15h E820 before switching modes. It stores
+the SMAP signature and a 32-bit count at 0x5000, followed by at most 64
+24-byte records at 0x5008. Missing maps and excess records stop the boot.
+The system sample uses x86.e820.usable to require containment in enabled
+type 1 memory and reject overlapping reserved regions. This describes
+firmware RAM only. The kernel must still exclude its own allocations.
+The separate direct loader does not provide this BIOS handoff.

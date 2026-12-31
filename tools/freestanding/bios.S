@@ -12,6 +12,33 @@ _start:
     mov $0x42, %ah
     int $0x13
     jc fail
+    # Publish a complete map only. 64 aligned 24-byte records at 0x5008.
+    xor %ebx, %ebx
+    mov %bx, %es
+    mov %ebx, 0x5004
+    mov $0x5008, %di
+e820:
+    mov $0xe820, %eax
+    mov $0x534d4150, %edx
+    mov $24, %ecx
+    movl $1, %es:20(%di)
+    int $0x15
+    jc map_end
+    cmp $0x534d4150, %eax
+    jne fail
+    cmp $20, %ecx
+    jb fail
+    incl 0x5004
+    add $24, %di
+    test %ebx, %ebx
+    jz map_end
+    cmp $0x5608, %di
+    jb e820
+    jmp fail
+map_end:
+    cmpl $0, 0x5004
+    je fail
+    movl $0x534d4150, 0x5000
     cli
     in $0x92, %al
     and $0xfe, %al
