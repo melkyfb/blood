@@ -2,6 +2,8 @@
 # Use an absolute path to the modified compiler. Do not silently use the release.
 set -euo pipefail
 : "${BLOOD_FS_COMPILER:?set BLOOD_FS_COMPILER to the fork binary}"
+here=$(cd "$(dirname "$0")" && pwd)
+export PATH="$here:$PATH"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 unset BLOOD_DB
@@ -36,7 +38,18 @@ done
 build --emit ir -o ../host
 test -e ../host/bootstrap.sh
 grep -Fxq 'schema: b2.seed.ir.v1' ../host/MANIFEST.txt
-if build --target freestanding-x64 -o ../unexpected >../log 2>&1; then exit 1; fi
+build --target freestanding-x64 -o "../sample kernel.elf"
+readelf -h "../sample kernel.elf" | grep -q 'Entry point address: *0x200000'
+test -z "$(nm -u "../sample kernel.elf")"
+sed 's/0x200000/0x280000/' "$here/kernel.ld" > ../custom.ld
+BLOOD_FS_LD_SCRIPT=../custom.ld build --json --target x86_64-unknown-none-elf -o ../custom.elf > ../report
+python3 -c 'import json; r=json.load(open("../report")); assert r["ok"] and r["target"]=="x86_64-unknown-none-elf"'
+readelf -h ../custom.elf | grep -q 'Entry point address: *0x280000'
+cp ../custom.elf ../before
+if BLOOD_FS_LD_SCRIPT=../missing.ld build --target freestanding-x64 -o ../custom.elf >../log 2>&1; then exit 1; fi
+cmp ../before ../custom.elf
+grep -Fq 'freestanding link failed' ../log
+if build --target freestanding-x64 --dev -o ../unexpected >../log 2>&1; then exit 1; fi
 test ! -e ../unexpected
 grep -q freestanding-x64 ../log
 echo 'namespace sample

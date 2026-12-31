@@ -28,15 +28,16 @@ boot "$tmp/change.blood" C
 
 # Boot from disk alone. Relocate the second ELF to exercise e_entry and p_paddr.
 bios_boot() {
-    ./disk "$1" "$tmp/$2.img"
+    local image="$tmp/${3:-$2}.img"
+    ./disk "$1" "$image"
     : > "$tmp/log"
     status=0
     timeout 4s qemu-system-x86_64 "${args[@]}" -accel tcg -m 64M -nodefaults \
         -display none -no-reboot -nic none -boot c \
-        -drive file="$tmp/$2.img",format=raw,if=ide -debugcon file:"$tmp/log" || status=$?
+        -drive file="$image",format=raw,if=ide -debugcon file:"$tmp/log" || status=$?
     [[ $status == 124 ]]
     printf %s "$2" | cmp - "$tmp/log"
-    echo "PASS: BIOS disk returned $2 on port 0xe9"
+    echo "PASS: BIOS disk ${3:-$2} returned $2 on port 0xe9"
 }
 bios_boot "$tmp/kernel.elf" C
 sed 's/0x200000/0x280000/' kernel.ld > "$tmp/relocated.ld"
@@ -50,3 +51,17 @@ grep -q 'two program headers' "$tmp/error"
 test ! -e "$tmp/bad.img"
 ./build ../../examples/bare-metal/functions.blood "$tmp/functions"
 bios_boot "$tmp/functions" D
+
+if [[ -n ${BLOOD_FS_COMPILER:-} ]]; then
+    export PATH="$PWD:$PATH"
+    mkdir "$tmp/direct"
+    cp ../../examples/bare-metal/functions.blood "$tmp/direct/main.blood"
+    printf '%s\n' 'Package { name: "kernel", version: "0.1.0", entry: "kernel.main" }' > "$tmp/direct/package.blood"
+    (
+        cd "$tmp/direct"
+        unset BLOOD_DB
+        "$BLOOD_FS_COMPILER" build --offline --target freestanding-x64 -o ../direct.elf
+    )
+    # Use a separate disk name even though the expected byte is the same.
+    bios_boot "$tmp/direct.elf" D direct
+fi

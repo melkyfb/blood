@@ -89,6 +89,36 @@ O formato aceita até 32 KiB de ELF e dois segmentos PT_LOAD ordenados
 RX e RW entre 2 e 4 MiB com endereços físicos e virtuais iguais. A paginação
 inicial é RWX. A imagem é para testes em VM, sem suporte UEFI ou Limine.
 
+## ELF direto pelo compilador do fork
+
+Na raiz do repositório, com as dependências da seção de reprodução,
+compile o fork e exponha o driver de link no PATH.
+
+```sh
+blood build --dev blood.drive.main -o "$PWD/.git/blood-fs"
+export BLOOD_FS_COMPILER="$PWD/.git/blood-fs"
+export PATH="$PWD/tools/freestanding:$PATH"
+export BLOOD_STD_STORE=0
+```
+
+Em um pacote independente que define uma entrada infalível `main() -> u8`,
+use um destes comandos.
+
+```sh
+"$BLOOD_FS_COMPILER" build --target freestanding-x64 -o kernel.elf
+"$BLOOD_FS_COMPILER" build --target x86_64-unknown-none-elf --json -o kernel.elf
+BLOOD_FS_LD_SCRIPT=custom.ld "$BLOOD_FS_COMPILER" build --target freestanding-x64 -o custom.elf
+```
+
+O compilador usa uma pasta temporária para o IR e chama blood-freestanding-ld
+pelo PATH com argumentos separados. Mantenha start.S e kernel.ld ao lado
+do driver. Ele depende de Bash, LLVM, Clang, GNU binutils e coreutils no host.
+A saída é publicada apenas após o link, por renomeação no mesmo sistema de
+arquivos. O ELF é uma imagem para carregamento em bare metal. Não o execute
+como processo Linux. O modo direto gera somente o ELF. Para obter também
+o objeto, use tools/freestanding/build. A rota direta é de release e não
+aceita --dev, bibliotecas, sanitizadores ou opções personalizadas de otimização.
+
 ## Exportação experimental pelo compilador do fork
 
 A partir da raiz do fork, com as ferramentas LLVM no PATH e BLOOD_CC
@@ -115,7 +145,7 @@ O perfil de consulta para tipos e seleção condicional continua sendo Linux
 SysV x86-64. Os módulos exportados usam o triple bare metal e noredzone.
 Não use condicionais de SO, FFI, chamadas ao host ou módulos que exijam
 o runtime. A verificação de dependências e a ligação final ainda pertencem
-a tools/freestanding/build. O modo de exportação não executa esses passos.
+ao driver blood-freestanding-ld. O modo de exportação não executa esses passos.
 
 ## Sincronização com anomalyco/blood
 

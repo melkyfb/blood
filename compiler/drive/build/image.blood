@@ -2,9 +2,13 @@
 /// file paths or tool processes, and emission never opens a workspace.
 namespace blood.drive;
 
+priv fn freestanding_x64(target: str) -> bool {
+    target == "freestanding-x64" || target == compiler.FREESTANDING_X64
+}
+
 priv fn freestanding_ir_request(cmd: Command) -> bool {
     let .Build { target, emit_ir: true, kind: .Executable, .. } = cmd else { return false }
-    target == "freestanding-x64" || target == compiler.FREESTANDING_X64
+    freestanding_x64(target)
 }
 
 fn qv2_target_triple(cmd: Command) -> str {
