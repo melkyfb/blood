@@ -1,6 +1,6 @@
 # Ownership
 
-Manter blood check antes de emitir IR. compiler/own inclui testes de
-empréstimos, arenas e endereços atômicos. O exemplo usa apenas u8.
-Não há evidência de garantias para endereços físicos, aliasing de MMIO
-ou concorrência com interrupções. Esses casos precisam de testes próprios.
+Keep blood check before emitting IR. compiler/own includes tests for
+borrows, arenas and atomic addresses. The example uses only u8.
+There is no evidence of guarantees for physical addresses, MMIO aliasing
+or concurrency with interrupts. Those cases need dedicated tests.
