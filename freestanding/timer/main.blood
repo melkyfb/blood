@@ -1,0 +1,23 @@
+namespace timer
+
+/// Require repeated IRQ0 delivery, including acknowledgement and return.
+pub fn main() -> u8 {
+    provide { x86.Ports, x86.Ring0 } {
+        x86.Ring0.cli()
+        x86.legacy.remap_masked()
+        if x86.Ports.in8(33) != 255 || x86.Ports.in8(161) != 255 { return 49 }
+        if x86.Ring0.pit_ticks() != 0 { return 50 }
+        x86.legacy.start_timer()
+        if x86.Ports.in8(33) != 254 { return 51 }
+        x86.Ring0.wait_irq()
+        if x86.Ring0.pit_ticks() != 1 { return 52 }
+        x86.Ports.out8(233, 80)
+        x86.Ring0.wait_irq()
+        if x86.Ring0.pit_ticks() != 2 { return 53 }
+        x86.Ports.out8(233, 73)
+        x86.Ring0.wait_irq()
+        x86.legacy.mask_timer()
+        if x86.Ring0.pit_ticks() != 3 || x86.Ports.in8(33) != 255 { return 54 }
+        84
+    }
+}

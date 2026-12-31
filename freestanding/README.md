@@ -48,7 +48,7 @@ No new language syntax or compiler-wide intrinsic names are required.
 | Service | Operations | Preconditions |
 | --- | --- | --- |
 | x86.Cpu | PAUSE, CPUID, RDTSC, LFENCE, SFENCE, MFENCE | Check CPU features. RDTSC is not serializing. Each CPUID accessor runs a separate query. |
-| x86.Ring0 | INT3, STR, CLI, STI, HLT, read CR0/2/3/4, INVLPG | Requires kernel privilege. Configure IRQ gates and the interrupt controller before STI. HLT can resume. INVLPG affects the local CPU. |
+| x86.Ring0 | INT3, STR, PIT tick counter, wait_irq, CLI, STI, HLT, read CR0/2/3/4, INVLPG | Requires kernel privilege. Configure IRQ gates and the interrupt controller before STI. HLT can resume. INVLPG affects the local CPU. |
 | x86.Ports | IN and OUT with u8, u16 or u32 data and u16 port numbers | Requires port permissions and hardware that supports the selected width. |
 
 The CPU and port instructions carry side effects and a compiler memory clobber. A memory
@@ -90,5 +90,24 @@ The IDT covers CPU vectors 0 through 31. A breakpoint (INT3) resumes at
 the next instruction via IRETQ. Other exceptions emit an exclamation mark
 and the raw vector byte to port 0xe9, then halt. Double faults switch to
 IST1 so a broken kernel stack can still produce a diagnostic. Error codes
-are left on the stack. External IRQs remain masked and have no gates.
-Keep IF clear until the interrupt controller and IRQ handlers are ready.
+are left on the stack. The startup code leaves IF clear.
+Configure the interrupt controller before enabling IRQ delivery.
+
+## Legacy timer interrupts
+
+The QEMU PC timer sample starts with IF clear. It calls
+`x86.legacy.remap_masked()` to map the cascaded 8259 PICs to vectors 32–47
+and mask all lines. Then `x86.legacy.start_timer()` programs PIT channel 0
+in rate generator mode with divisor 11932 (about 100 Hz) and unmasks IRQ0.
+These routines assume exclusive control of the legacy PICs and PIT.
+
+`x86.Ring0.wait_irq()` executes STI, HLT and CLI together and returns with
+IF clear. It can block indefinitely without a wake source. The IRQ0 handler
+increments a bootstrap CPU counter before acknowledging the master PIC.
+`x86.Ring0.pit_ticks()` reads this counter. The sample checks three successive
+ticks, masks the master PIC again and emits PIT through the debug console.
+The test checks delivery and acknowledgement, not elapsed time.
+
+Keep other IRQs masked. Their gates handle PIC acknowledgement, including
+spurious IRQ7 and IRQ15, but have no device drivers. The sample assumes a
+single CPU and legacy PIC routing. It does not configure an APIC.

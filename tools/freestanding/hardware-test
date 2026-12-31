@@ -18,6 +18,7 @@ export BLOOD_STD_STORE=0
     "$BLOOD_FS_COMPILER" check
     "$BLOOD_FS_COMPILER" lint
     (cd edu; "$BLOOD_FS_COMPILER" build --offline --target freestanding-x64 -o "$tmp/edu.elf")
+    (cd timer; "$BLOOD_FS_COMPILER" build --offline --target freestanding-x64 -o "$tmp/timer.elf")
     cd demo
     "$BLOOD_FS_COMPILER" build --offline --target freestanding-x64 -o "$tmp/demo.elf"
 )
@@ -67,6 +68,9 @@ boot() {
 }
 boot 233 BFS demo
 boot 0 4 demo
+test -z "$(nm -u "$tmp/timer.elf")"
+disk "$tmp/timer.elf" "$tmp/timer.img"
+boot 233 PIT timer
 
 test -z "$(nm -u "$tmp/edu.elf")"
 disk --edu "$tmp/edu.elf" "$tmp/edu.img"

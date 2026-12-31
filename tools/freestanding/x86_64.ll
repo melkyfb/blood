@@ -295,3 +295,17 @@ entry:
   %v = call i16 asm sideeffect "str $0", "=r,~{memory}"()
   ret i16 %v
 }
+
+@pit_ticks = external global i64
+
+define i64 @bfs_x64_pit_ticks() #0 {
+entry:
+  %ticks = load volatile i64, ptr @pit_ticks, align 8
+  ret i64 %ticks
+}
+
+define void @bfs_x64_wait_irq() #0 {
+entry:
+  call void asm sideeffect "sti; hlt; cli", "~{memory},~{flags}"()
+  ret void
+}

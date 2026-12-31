@@ -1,0 +1,27 @@
+namespace x86.legacy
+
+/// Call with IF clear on a PC with two cascaded 8259 controllers.
+pub fn remap_masked() needs { x86.Ports } {
+    x86.Ports.out8(32, 17)
+    x86.Ports.out8(160, 17)
+    x86.Ports.out8(33, 32)
+    x86.Ports.out8(161, 40)
+    x86.Ports.out8(33, 4)
+    x86.Ports.out8(161, 2)
+    x86.Ports.out8(33, 1)
+    x86.Ports.out8(161, 1)
+    x86.Ports.out8(33, 255)
+    x86.Ports.out8(161, 255)
+}
+
+/// PIT channel zero, mode 2, divisor 11932 (approximately 100 Hz).
+pub fn start_timer() needs { x86.Ports } {
+    x86.Ports.out8(67, 52)
+    x86.Ports.out8(64, 156)
+    x86.Ports.out8(64, 46)
+    x86.Ports.out8(33, 254)
+}
+
+pub fn mask_timer() needs { x86.Ports } {
+    x86.Ports.out8(33, 255)
+}

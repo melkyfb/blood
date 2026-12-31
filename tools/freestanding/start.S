@@ -5,7 +5,7 @@ _start:
     cld
     lea stack_top(%rip), %rsp
     call install_segments
-    call install_exceptions
+    call install_idt
     call blood_entry
     outb %al, $0xe9
 1:  hlt
@@ -70,18 +70,18 @@ install_segments:
 .section .bss
 .balign 16
 idt:
-    .skip 32 * 16
+    .skip 48 * 16
 
 .section .rodata
 idtr:
-    .word 32 * 16 - 1
+    .word 48 * 16 - 1
     .quad idt
 
 .section .text
-install_exceptions:
+install_idt:
     lea idt(%rip), %rdi
     lea vectors(%rip), %rax
-    mov $32, %ecx
+    mov $48, %ecx
 1:  mov %ax, (%rdi)
     movw $8, 2(%rdi)
     movw $0x8e00, 4(%rdi)       # Present, ring 0 interrupt gate
@@ -102,13 +102,15 @@ install_exceptions:
 .balign 8
 vectors:
 .set vector, 0
-.rept 32
+.rept 48
     pushq $vector
     jmp exception
     .balign 8
     .set vector, vector+1
 .endr
 exception:
+    cmpq $32, (%rsp)
+    jae pic_irq
     cmpq $3, (%rsp)
     jne fatal
     add $8, %rsp
@@ -121,3 +123,46 @@ fatal:
     outb %al, $0xe9
 1:  hlt
     jmp 1b
+
+# Interrupt gates clear IF. Only IRQ0 is unmasked by the PIT sample.
+# Other lines are acknowledged without servicing any device.
+pic_irq:
+    push %rax
+    cmpq $32, 8(%rsp)
+    jne 1f
+    incq pit_ticks(%rip)
+    jmp master_eoi
+1:  cmpq $39, 8(%rsp)
+    je check_irq7
+    jb master_eoi
+    cmpq $47, 8(%rsp)
+    jne slave_eoi
+    # A spurious IRQ15 still needs an EOI on the cascade line.
+    mov $0x0b, %al
+    outb %al, $0xa0
+    inb $0xa0, %al
+    test $0x80, %al
+    jz master_eoi
+slave_eoi:
+    mov $0x20, %al
+    outb %al, $0xa0
+    jmp master_eoi
+check_irq7:
+    mov $0x0b, %al
+    outb %al, $0x20
+    inb $0x20, %al
+    test $0x80, %al
+    jz irq_return
+master_eoi:
+    mov $0x20, %al
+    outb %al, $0x20
+irq_return:
+    pop %rax
+    add $8, %rsp
+    iretq
+
+.section .bss
+.balign 8
+.global pit_ticks
+pit_ticks:
+    .skip 8
