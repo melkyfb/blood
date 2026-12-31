@@ -5,6 +5,9 @@ src=${1:-"$here/../../examples/bare-metal/main.blood"}
 out=${2:-kernel.elf}
 script=${3:-"$here/kernel.ld"}
 cc=${BLOOD_CC:-clang}
+for tool in llvm-link llvm-dis opt llc; do
+    command -v "$tool" >/dev/null || { echo "Missing $tool. Add LLVM bin to PATH." >&2; exit 1; }
+done
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/kernel"
@@ -24,30 +27,37 @@ PKG
     blood lint
     blood build --offline --emit ir -o ../ir
 )
-# Only import a leaf function. Keep Blood's fastcc behind a SysV shim.
-awk '
-/^define hidden fastcc (noundef )?i8 @blood\$kernel_kernel\.main\$[a-f0-9]+\(\)/ {
-    active=1
-    count++
-    print "define internal fastcc i8 @leaf() nounwind noredzone {"
-    next
+# Link only application shards. Neither the hosted entry nor the runtime is a root.
+llvm-link "$tmp"/ir/*-shard_[0-9]*.ll -o "$tmp/app.bc"
+llvm-dis "$tmp/app.bc" -o "$tmp/app.ll"
+entry=$(sed -nE 's/^define hidden fastcc (noundef )?i8 @"(blood[$]kernel_kernel[.]main[$][a-f0-9]+)"[(][)].*/\2/p' "$tmp/app.ll")
+if [[ -z $entry || $entry == *$'\n'* ]]; then
+    echo "Expected a single kernel.main() -> u8 without runtime dependencies" >&2
+    exit 1
+fi
+# Keep the exact Blood calling convention on the inner edge and SysV on the outer edge.
+cat > "$tmp/entry.ll" <<IR
+$(grep '^target ' "$tmp/app.ll")
+declare hidden fastcc i8 @"$entry"()
+define i8 @blood_entry() nounwind noredzone {
+  %value = call fastcc i8 @"$entry"()
+  ret i8 %value
 }
-active && /^}/ { print; active=0; next }
-active {
-    if ($0 ~ /[@!#]|call|invoke|asm| alloca |load|store|ptr|float|double|<|>/) bad=1
-    print
-}
-END {
-    if (active || bad || count != 1) {
-        print "Expected a single kernel.main() -> u8 without runtime dependencies" > "/dev/stderr"
-        exit 1
-    }
-    print "define i8 @blood_entry() nounwind noredzone {"
-    print "  %value = call fastcc i8 @leaf()"
-    print "  ret i8 %value\n}"
-}' "$tmp"/ir/*.ll > "$tmp/kernel.ll"
+IR
+llvm-link "$tmp/app.bc" "$tmp/entry.ll" -o "$tmp/linked.bc"
+opt -passes='internalize,globaldce,function(mem2reg),forceattrs,verify' -force-attribute=noredzone \
+    -internalize-public-api-list=blood_entry "$tmp/linked.bc" -o "$tmp/kernel.bc"
+# Check before optimization so a folded-away branch cannot conceal a hosted call.
+llvm-dis "$tmp/kernel.bc" -o "$tmp/live.ll"
+forbidden='^(declare |@|module asm)|[[:space:]](asm|float|double|half|ptr|invoke|callbr|inttoptr|ptrtoint|alloca|load|store|atomicrmw|cmpxchg)\b|<[0-9]+ x |call .*%[^ (]+\('
+if grep -m 1 -E "$forbidden" "$tmp/live.ll" >&2; then
+    echo "Unsupported freestanding dependency or instruction" >&2
+    exit 1
+fi
+opt -passes='default<O2>,verify' "$tmp/kernel.bc" -o "$tmp/optimized.bc"
+llc -mtriple=x86_64-unknown-none-elf -mcpu=x86-64 -mattr=-sse,-sse2,-mmx,-x87 \
+    -relocation-model=static -code-model=small -filetype=obj "$tmp/optimized.bc" -o "$tmp/kernel.o"
 flags=(--target=x86_64-unknown-none-elf -ffreestanding -fno-pic -mno-red-zone -mcmodel=small -mgeneral-regs-only)
-"$cc" "${flags[@]}" -Wno-override-module -O2 -c "$tmp/kernel.ll" -o "$tmp/kernel.o"
 "$cc" "${flags[@]}" -c "$here/start.S" -o "$tmp/start.o"
 ld -m elf_x86_64 -static --fatal-warnings --no-undefined -T "$script" -o "$tmp/kernel.elf" "$tmp/start.o" "$tmp/kernel.o"
 cp "$tmp/kernel.o" "${out}.o"

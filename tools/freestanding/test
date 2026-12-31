@@ -28,5 +28,5 @@ pub fn main() -> u8 needs { std.sys.Env } { std.os.args().len().to_u8() }' > "$t
 if ./build "$tmp/host.blood" "$tmp/bad" > "$tmp/log" 2>&1; then
     exit 1
 fi
-grep "Expected a single" "$tmp/log" || { cat "$tmp/log"; exit 1; }
+grep "Unsupported freestanding dependency" "$tmp/log" || { cat "$tmp/log"; exit 1; }
 test ! -e "$tmp/bad"

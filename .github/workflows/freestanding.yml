@@ -18,6 +18,10 @@ jobs:
         with:
           version: '0.0.28'
           cache: 'false'
+      - uses: ./.github/actions/install-clang-23
+        with:
+          packages: clang-23 llvm-23
+      - run: echo "/usr/lib/llvm-23/bin" >> "$GITHUB_PATH"
       - run: tools/freestanding/test
       - name: Install QEMU and SeaBIOS
         run: |

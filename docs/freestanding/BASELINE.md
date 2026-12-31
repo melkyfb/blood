@@ -5,12 +5,13 @@ Fork melkyfb/blood. A branch develop parte da mesma revisão.
 Licença MIT, Copyright (c) 2026 Anomaly. Preservar LICENSE, THIRD-PARTY-NOTICES.md e UNICODE-LICENSE.txt.
 
 Ambiente local Pop!_OS 26.04 x86-64, Blood 0.0.28 (#de7e0ab5),
-LLVM via Clang 21.1.8, GNU binutils, Git, Bash, awk e sed.
+LLVM 21.1.8 (llvm-link, llvm-dis, opt, llc e Clang), GNU binutils, Git, Bash, awk e sed.
 O compilador instalado produz o IR do protótipo. Ver [resultados](audit/baseline-test-results.md).
 
 ## Reproduzir na raiz do fork
 
 ```sh
+export PATH="/usr/lib/llvm-21/bin:$PATH"  # ajuste à instalação local
 export BLOOD_CC="$HOME/.local/blood/blood-clang"  # ou clang no PATH
 tools/freestanding/build
 readelf -h -lW kernel.elf
@@ -30,11 +31,21 @@ Não executar como processo Linux. O teste abaixo usa o carregador do QEMU.
 
 Usar temporariamente a saída de blood build --emit ir para validar o
 contrato ELF antes de alterar TargetSpec. A entrada aceita um arquivo
-namespace kernel com pub fn main() -> u8 sem chamadas ou acesso à memória.
-O protótipo depende do formato textual e da convenção de nomes da versão
-instalada. A análise por awk é limitada e não constitui uma barreira de segurança.
-Usar somente fontes confiáveis. A etapa seguinte deve emitir a função diretamente
-no backend com perfil próprio, sem extrair IR de um perfil Linux.
+com `namespace kernel` e `pub fn main() -> u8`. Funções auxiliares
+inteiras e desvios simples são aceitos. Veja `examples/bare-metal/functions.blood`,
+que calcula D com duas funções privadas. As chamadas podem ser eliminadas por O2.
+
+O driver junta os módulos da aplicação com llvm-link, adiciona uma ponte
+SysV para fastcc, internaliza símbolos e elimina definições inalcançáveis.
+Após promover variáveis locais a registradores, verifica dependências
+antes de O2. Aplica noredzone a todas as funções e pede ao llc um objeto
+x86_64-unknown-none-elf estático sem SSE, MMX ou x87.
+
+A identificação da entrada e a checagem conservadora de instruções ainda
+dependem do formato textual do LLVM e da convenção de nomes do Blood.
+Use somente fontes confiáveis. Operações com traps, ponteiros e serviços
+hospedados podem ser recusadas. O frontend ainda usa o perfil Linux x86-64.
+A etapa seguinte é integrar um perfil próprio ao compilador.
 
 ## Teste de execução x86-64
 
