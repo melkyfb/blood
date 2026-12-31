@@ -13,7 +13,7 @@ O executável reportou Blood 0.0.29, store vintage 0a10e4f8.
   ELF64 x86-64 estático, entrada, segmentos, símbolos, valores 66 e 67
   na desmontagem e recusa de uma dependência de ambiente.
 
-A suíte completa, a execução em QEMU e o workflow remoto ainda não foram validados.
+A suíte completa e o workflow remoto ainda não foram validados.
 
 O mesmo teste passou com o compilador recompilado 0.0.29 após gerar
 a biblioteca padrão correspondente (393 arquivos). Sem ela o teste
@@ -25,3 +25,7 @@ mkdir -p .git/bin
 ln -sf ../blood-new .git/bin/blood
 PATH="$PWD/.git/bin:$PATH" BLOOD_STD_STORE="$PWD/.git/std-store" tools/freestanding/test
 ```
+
+O teste tools/freestanding/boot-test passou no QEMU 10.2.1 com TCG,
+SeaBIOS e Blood 0.0.28. As duas imagens produziram respectivamente B
+e C na porta 0xe9 após a mudança do retorno de 66 para 67.

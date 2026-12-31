@@ -24,7 +24,7 @@ Gera também o objeto da função Blood com sufixo .o. O exemplo retorna 66
 para a rotina de entrada, que escreve B na porta de depuração 0xe9 e para.
 Requer um carregador que prepare long mode, privilégio zero e mapeie
 os dois segmentos PT_LOAD nos endereços indicados, zerando a BSS.
-Não executar como processo Linux. Ainda não há protocolo de boot nem teste de VM.
+Não executar como processo Linux. O teste abaixo usa o carregador do QEMU.
 
 ## ADR 001 · proposta experimental
 
@@ -35,3 +35,21 @@ O protótipo depende do formato textual e da convenção de nomes da versão
 instalada. A análise por awk é limitada e não constitui uma barreira de segurança.
 Usar somente fontes confiáveis. A etapa seguinte deve emitir a função diretamente
 no backend com perfil próprio, sem extrair IR de um perfil Linux.
+
+## Teste de execução x86-64
+
+Com qemu-system-x86_64, SeaBIOS, GNU binutils e coreutils instalados,
+execute `tools/freestanding/boot-test` na raiz com BLOOD_CC configurado
+como no build. Para uma instalação extraída fora do sistema, QEMU_DATA
+aponta para share/qemu e QEMU_BIOS para o arquivo bios-256k.bin.
+
+O QEMU carrega os segmentos do ELF64 com o dispositivo loader.
+O firmware inicia um ELF32 Multiboot de teste em 1 MiB. Ele monta
+tabelas de páginas para os primeiros 4 MiB, ativa long mode e salta para
+0x200000. Este endereço é fixo e vale para o script padrão. O mapeamento
+temporário permite escrita e execução, sem proteção de páginas por segmento.
+Esse ensaio não valida Limine, UEFI nem boot autônomo em hardware.
+
+Cada execução deve escrever exatamente um byte na porta 0xe9. O teste
+interrompe a VM após quatro segundos porque o programa termina em HLT.
+Uma saída antecipada ou um byte incorreto reprova o teste.
