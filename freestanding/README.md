@@ -48,13 +48,13 @@ No new language syntax or compiler-wide intrinsic names are required.
 | Service | Operations | Preconditions |
 | --- | --- | --- |
 | x86.Cpu | PAUSE, CPUID, RDTSC, LFENCE, SFENCE, MFENCE | Check CPU features. RDTSC is not serializing. Each CPUID accessor runs a separate query. |
-| x86.Ring0 | CLI, STI, HLT, read CR0/2/3/4, INVLPG | Requires kernel privilege. Install an IDT before STI. HLT can resume. INVLPG affects the local CPU. |
+| x86.Ring0 | CLI, STI, HLT, read CR0/2/3/4, INVLPG | Requires kernel privilege. Configure IRQ gates and the interrupt controller before STI. HLT can resume. INVLPG affects the local CPU. |
 | x86.Ports | IN and OUT with u8, u16 or u32 data and u16 port numbers | Requires port permissions and hardware that supports the selected width. |
 
 The CPU and port instructions carry side effects and a compiler memory clobber. A memory
 clobber does not replace a hardware fence. The service boundary expresses
 intent and types. It cannot establish the current privilege level or prevent
-faults. No exception handler is installed by the sample bootloader.
+faults. The kernel installs exception gates before entering Blood.
 
 The tests execute byte I/O in QEMU and check all six I/O encodings in
 disassembly. The example leaves interrupts masked. The remaining privileged
@@ -85,3 +85,10 @@ Before entering Blood, the ELF startup code installs its own GDT, reloads
 CS (0x08), SS, DS and ES (0x10), then loads a 64-bit TSS (0x18).
 RSP0 uses the boot stack. IST1 reserves a separate 8 KiB exception stack.
 These structures serve the bootstrap processor only.
+
+The IDT covers CPU vectors 0 through 31. A breakpoint (INT3) resumes at
+the next instruction via IRETQ. Other exceptions emit an exclamation mark
+and the raw vector byte to port 0xe9, then halt. Double faults switch to
+IST1 so a broken kernel stack can still produce a diagnostic. Error codes
+are left on the stack. External IRQs remain masked and have no gates.
+Keep IF clear until the interrupt controller and IRQ handlers are ready.

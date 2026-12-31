@@ -37,7 +37,7 @@ bios_boot() {
         -drive file="$image",format=raw,if=ide -debugcon file:"$tmp/log" || status=$?
     [[ $status == 124 ]]
     printf %s "$2" | cmp - "$tmp/log"
-    echo "PASS: BIOS disk ${3:-$2} returned $2 on port 0xe9"
+    printf 'PASS: BIOS disk %s returned %q on port 0xe9\n' "${3:-$2}" "$2"
 }
 bios_boot "$tmp/kernel.elf" C
 sed 's/0x200000/0x280000/' kernel.ld > "$tmp/relocated.ld"
@@ -65,3 +65,17 @@ if [[ -n ${BLOOD_FS_COMPILER:-} ]]; then
     # Use a separate disk name even though the expected byte is the same.
     bios_boot "$tmp/direct.elf" D direct
 fi
+
+# Inject CPU exceptions directly into the same startup object as a Blood ELF.
+as --64 start.S -o "$tmp/start.o"
+probe() {
+    printf '.global blood_entry\nblood_entry:\n%s\nmov $88, %%al\nret\n.section .note.GNU-stack,"",@progbits\n' "$2" |
+        as --64 -o "$tmp/probe.o"
+    ld -T kernel.ld -o "$tmp/probe" "$tmp/start.o" "$tmp/probe.o"
+    bios_boot "$tmp/probe" "$3" "$1"
+}
+probe breakpoint 'mov $75, %al; int3; ret' K
+probe invalid-opcode 'ud2' $'!\x06'
+probe page-fault 'mov 0x400000, %rax' $'!\x0e'
+# An unmapped stack prevents delivery of #UD and then #PF. Only IST1 is valid.
+probe double-fault 'mov $0x500000, %rsp; ud2' $'!\x08'

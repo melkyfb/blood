@@ -20,11 +20,11 @@ END { exit (bad || code != 1 || stack != 1) }'
 test "$(nm "$elf" | awk '$3 == "_start" {print $1}')" = 0000000000200000
 test -z "$(nm -u "$elf")"
 objdump -d "$elf" > "$tmp/start.asm"
-for instruction in lgdt ltr lretq; do grep -w "$instruction" "$tmp/start.asm" >/dev/null; done
-objdump -d "$elf" | grep -q 'mov.*\$0x42,%al'
+for instruction in lgdt ltr lretq lidt iretq; do grep -w "$instruction" "$tmp/start.asm" >/dev/null; done
+grep -q 'mov.*\$0x42,%al' "$tmp/start.asm"
 sed 's/66/67/' "$src" > "$tmp/change.blood"
 ./build "$tmp/change.blood" "$tmp/second"
-objdump -d "$tmp/second" | grep -q 'mov.*\$0x43,%al'
+objdump -d "$tmp/second" | grep 'mov.*\$0x43,%al' >/dev/null
 echo 'namespace kernel
 pub fn main() -> u8 needs { std.sys.Env } { std.os.args().len().to_u8() }' > "$tmp/host.blood"
 if ./build "$tmp/host.blood" "$tmp/bad" > "$tmp/log" 2>&1; then
