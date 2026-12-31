@@ -1,0 +1,99 @@
+namespace x86.acpi
+
+/// SeaBIOS RSDP and legacy RSDT. All table fields may be unaligned.
+@overflow(wrap)
+fn word(p: u64) -> u64 needs { x86.Mmio } {
+    x86.Mmio.read8(p).to_u64() | (x86.Mmio.read8(p + 1).to_u64() << 8) |
+    (x86.Mmio.read8(p + 2).to_u64() << 16) | (x86.Mmio.read8(p + 3).to_u64() << 24)
+}
+
+@overflow(wrap)
+fn valid(p: u64, length: u64) -> bool needs { x86.Mmio } {
+    loop (i: u64 = 0, sum: u64 = 0) {
+        if i == length { return (sum & 255) == 0 }
+        continue(i + 1, sum + x86.Mmio.read8(p + i).to_u64())
+    }
+}
+
+@overflow(wrap)
+fn scan(start: u64, end: u64) -> u64 needs { x86.Mmio } {
+    loop (p: u64 = start) {
+        if p >= end { return 0 }
+        if x86.Mmio.read64(p) == 2329016660419433298 && valid(p, 20) { return word(p + 16) }
+        continue(p + 16)
+    }
+}
+
+/// Temporary 2 MiB windows for firmware tables. Reject crossing a window.
+@overflow(wrap)
+fn table(physical: u64, window: u64, signature: u64) -> u64 needs { x86.Mmio, x86.Ring0 } {
+    let offset = physical & 2097151
+    if physical == 0 || offset > 2097116 { return 0 }
+    x86.Mmio.write64(12288 + (window >> 18), (physical - offset) | 9223372036854775937)
+    x86.Ring0.invlpg(window)
+    let p = window + offset
+    if word(p) != signature { return 0 }
+    let length = word(p + 4)
+    if length < 36 || length > 65536 || offset + length > 2097152 { return 0 }
+    if valid(p, length) { p } else { 0 }
+}
+
+@overflow(wrap)
+fn find(root: u64) -> u64 needs { x86.Mmio, x86.Ring0 } {
+    let rsdt = table(root, 8388608, 1413763922)
+    if rsdt == 0 { return 0 }
+    let length = word(rsdt + 4)
+    if (length & 3) != 0 { return 0 }
+    loop (i: u64 = 36) {
+        if i == length { return 0 }
+        let p = table(word(rsdt + i), 10485760, 1128878145)
+        if p != 0 { return p }
+        continue(i + 4)
+    }
+}
+
+/// Save enabled xAPIC IDs at 0x5700 for the bootstrap processor.
+@overflow(wrap)
+fn parse(p: u64) -> u64 needs { x86.Mmio } {
+    if p == 0 { return 0 }
+    let length = word(p + 4)
+    if length < 44 || word(p + 36) != 4276092928 { return 0 }
+    loop (i: u64 = 44, count: u64 = 0) {
+        if i == length { return count }
+        if i + 2 > length { return 0 }
+        let kind = x86.Mmio.read8(p + i)
+        let size = x86.Mmio.read8(p + i + 1).to_u64()
+        if size < 2 || i + size > length || kind == 5 || kind == 9 { return 0 }
+        if kind == 0 {
+            if size != 8 { return 0 }
+            if (word(p + i + 4) & 1) != 0 {
+                if count == 64 { return 0 }
+                let id = x86.Mmio.read8(p + i + 3)
+                if id == 255 { return 0 }
+                loop (j: u64 = 0) {
+                    if j == count { break }
+                    if x86.Mmio.read8(22272 + j) == id { return 0 }
+                    continue(j + 1)
+                }
+                x86.Mmio.write8(22272 + count, id)
+                continue(i + size, count + 1)
+            }
+        }
+        continue(i + size, count)
+    }
+}
+
+@overflow(wrap)
+pub fn discover() -> u64 needs { x86.Mmio, x86.Ring0 } {
+    if x86.Ring0.read_cr3() != 4096 || (x86.Ring0.efer_low() & 2048) == 0 { return 0 }
+    if x86.Mmio.read64(12320) != 0 || x86.Mmio.read64(12328) != 0 { return 0 }
+    let ebda = x86.Mmio.read16(1038).to_u64() << 4
+    let r = if ebda >= 524288 && ebda <= 654336 { scan(ebda, ebda + 1024) } else { 0 }
+    let root = if r == 0 { scan(917504, 1048576) } else { r }
+    let n = parse(find(root))
+    x86.Mmio.write64(12320, 0)
+    x86.Mmio.write64(12328, 0)
+    x86.Ring0.invlpg(8388608)
+    x86.Ring0.invlpg(10485760)
+    n
+}

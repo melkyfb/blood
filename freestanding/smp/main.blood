@@ -1,0 +1,9 @@
+namespace smp
+
+@overflow(wrap)
+pub fn main() -> u8 {
+    provide { x86.Mmio, x86.Ring0 } {
+        let count = x86.acpi.discover()
+        (48 + count).to_u8()
+    }
+}

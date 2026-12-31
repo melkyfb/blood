@@ -1,0 +1,5 @@
+Package {
+    name: "smp"
+    entry: "smp.main"
+    deps: [Dep { name: "core" }, Dep { name: "x86", allow_ffi: true }]
+}

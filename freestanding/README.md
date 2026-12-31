@@ -182,3 +182,13 @@ bounds, initialize payloads and prevent use after free.
 
 The system disk emits HEAPVMAP with 64 MiB and 8 MiB in QEMU. At 4 MiB
 the sample expects no eligible frames and emits 2 after checking exhaustion.
+
+## CPU discovery
+
+The SMP sample reads the SeaBIOS RSDP, RSDT and MADT on the bootstrap
+processor with interrupts disabled. It checks checksums and record bounds,
+stores up to 64 distinct enabled xAPIC IDs at 0x5700 and releases temporary
+NX mappings at 8 and 10 MiB. Zero indicates missing or unsupported tables.
+This path assumes trusted PC firmware, 32-bit table addresses, tables up
+to 64 KiB within individual 2 MiB windows and the default local APIC base.
+It rejects x2APIC entries and address overrides.
