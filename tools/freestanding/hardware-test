@@ -59,14 +59,15 @@ if [[ -n ${QEMU_DATA:-} ]]; then args+=(-L "$QEMU_DATA" -bios "$QEMU_BIOS"); fi
 disk "$tmp/demo.elf" "$tmp/demo.img"
 boot() {
     local status=0 sample=$3
-    timeout 4s qemu-system-x86_64 "${args[@]}" -accel tcg -m 64M -nodefaults \
+    : > "$tmp/debug-$sample-$1"
+    timeout 4s qemu-system-x86_64 "${args[@]}" -accel tcg -m "${4:-64M}" -nodefaults \
         -display none -no-reboot -nic none -boot c \
         -drive file="$tmp/$sample.img",format=raw,if=ide \
         -chardev file,id=log,path="$tmp/debug-$sample-$1" \
         -device isa-debugcon,chardev=log,iobase=233,readback="$1" || status=$?
     [[ $status == 124 ]]
     printf %s "$2" | cmp - "$tmp/debug-$sample-$1"
-    echo "PASS: $sample port 0xe9 read $1, guest emitted $2"
+    echo "PASS: $sample (${4:-64M}) port 0xe9 read $1, guest emitted $2"
 }
 boot 233 BFS demo
 boot 0 4 demo
@@ -77,7 +78,9 @@ test -z "$(nm -u "$tmp/memory.elf")"
 disk "$tmp/memory.elf" "$tmp/memory.img"
 boot 233 RAM memory
 disk "$tmp/system.elf" "$tmp/system.img"
-boot 233 VMAP system
+boot 233 HEAPVMAP system
+boot 233 HEAPVMAP system 8M
+boot 233 2 system 4M
 
 test -z "$(nm -u "$tmp/edu.elf")"
 disk --edu "$tmp/edu.elf" "$tmp/edu.img"

@@ -1,13 +1,17 @@
 namespace system
 
+@overflow(wrap)
 pub fn main() -> u8 {
     provide { x86.Mmio, x86.Ports, x86.Ring0 } {
         if x86.e820.count() == 0 { return 49 }
-        if !x86.e820.usable(4194304, 4096) { return 50 }
         if x86.e820.usable(983040, 4096) { return 51 }
         if x86.e820.usable(18446744073709551615, 2) { return 52 }
         x86.physical.init()
         let first = x86.physical.allocate()
+        if !x86.e820.usable(4194304, 4096) {
+            if first != 0 || x86.heap.init() { return 117 }
+            return 50
+        }
         let second = x86.physical.allocate()
         if first == 0 || second == 0 || first == second { return 53 }
         if x86.physical.release(2097152) || x86.physical.release(4194305) { return 54 }
@@ -26,6 +30,28 @@ pub fn main() -> u8 {
         if x86.Mmio.read64(window) != 123 { return 103 }
         if x86.paging.unmap(window) != first { return 104 }
         if !x86.physical.release(first) || !x86.physical.release(second) { return 105 }
+        // Force a partial mapping failure, then verify rollback by retrying.
+        let blocker = x86.physical.allocate()
+        if !x86.paging.map(6295552, blocker) || x86.heap.init() { return 106 }
+        if x86.paging.unmap(6295552) != blocker || !x86.physical.release(blocker) { return 107 }
+        if !x86.heap.init() { return 108 }
+        if x86.heap.allocate(0) != 0 || x86.heap.allocate(18446744073709551615) != 0 { return 109 }
+        let a = x86.heap.allocate(1)
+        let b = x86.heap.allocate(5000)
+        let c = x86.heap.allocate(17)
+        if a != 6291472 || b != a + 32 || c != b + 5024 { return 110 }
+        x86.Mmio.write64(b, 17)
+        x86.Mmio.write64(b + 4992, 23)
+        if x86.heap.release(b + 16) || !x86.heap.release(a) || x86.heap.release(a) { return 111 }
+        if !x86.heap.release(c) || x86.heap.allocate(1) != a { return 112 }
+        if x86.Mmio.read64(b) != 17 || x86.Mmio.read64(b + 4992) != 23 { return 113 }
+        if !x86.heap.release(a) || !x86.heap.release(b) { return 114 }
+        if x86.heap.allocate(16368) != a || x86.heap.allocate(1) != 0 { return 115 }
+        if !x86.heap.release(a) { return 116 }
+        x86.Ports.out8(233, 72)
+        x86.Ports.out8(233, 69)
+        x86.Ports.out8(233, 65)
+        x86.Ports.out8(233, 80)
         x86.Ports.out8(233, 86)
         x86.Ports.out8(233, 77)
         x86.Ports.out8(233, 65)

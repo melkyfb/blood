@@ -156,3 +156,19 @@ and performs local INVLPG before release is possible. No SMP shootdown,
 user mappings, execute protection or address-space switching is provided.
 The system sample remaps one virtual address across two physical pages
 and verifies that the first page retained its original contents.
+
+## Freestanding heap
+
+After physical and virtual initialization, call x86.heap.init with exclusive
+access to the first four virtual slots. Failure unwinds pages acquired by
+that attempt. Success keeps 16 KiB mapped for the kernel lifetime. Call
+allocate and release only after successful initialization, with IF clear
+on the boot CPU. The heap is explicit and independent of hosted allocation.
+
+Allocation returns a 16-byte-aligned address or zero. The maximum payload
+is 16368 bytes. First fit splits free blocks and release coalesces adjacent
+space. Only live allocation starts can be released. The caller must respect
+bounds, initialize payloads and prevent use after free.
+
+The system disk emits HEAPVMAP with 64 MiB and 8 MiB in QEMU. At 4 MiB
+the sample expects no eligible frames and emits 2 after checking exhaustion.

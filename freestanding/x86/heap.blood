@@ -1,0 +1,83 @@
+namespace x86.heap
+
+/// The heap owns [0x600000, 0x604000). Each 16-byte header holds the
+/// total block size (including header) and a live flag. No hosted runtime.
+@overflow(wrap)
+fn rollback(end: u64) needs { x86.Mmio, x86.Ring0 } {
+    loop (address: u64 = 6291456) {
+        if address == end { break }
+        if !x86.physical.release(x86.paging.unmap(address)) { break }
+        continue(address + 4096)
+    }
+}
+
+@overflow(wrap)
+pub fn init() -> bool needs { x86.Mmio, x86.Ring0 } {
+    loop (address: u64 = 6291456) {
+        if address == 6307840 { break }
+        let page = x86.physical.allocate()
+        if page == 0 {
+            rollback(address)
+            return false
+        }
+        if !x86.paging.map(address, page) {
+            rollback(address)
+            if !x86.physical.release(page) { return false }
+            return false
+        }
+        continue(address + 4096)
+    }
+    x86.Mmio.write64(6291456, 16384)
+    x86.Mmio.write64(6291464, 0)
+    true
+}
+
+@overflow(wrap)
+fn span(block: u64) -> u64 needs { x86.Mmio } {
+    let length = x86.Mmio.read64(block)
+    if length < 32 || (length & 15) != 0 || length > 6307840 - block { return 0 }
+    length
+}
+
+/// First fit with a minimum split of one header and one aligned payload.
+@overflow(wrap)
+pub fn allocate(size: u64) -> u64 needs { x86.Mmio } {
+    if size == 0 || size > 16368 { return 0 }
+    let need = (size + 31) & 18446744073709551600
+    loop (block: u64 = 6291456) {
+        if block == 6307840 { return 0 }
+        let length = span(block)
+        if length == 0 { return 0 }
+        if length >= need && x86.Mmio.read64(block + 8) == 0 {
+            if length - need >= 32 {
+                x86.Mmio.write64(block + need, length - need)
+                x86.Mmio.write64(block + need + 8, 0)
+                x86.Mmio.write64(block, need)
+            }
+            x86.Mmio.write64(block + 8, 1)
+            return block + 16
+        }
+        continue(block + length)
+    }
+}
+
+/// Locate the exact payload boundary and merge free neighbors on both sides.
+@overflow(wrap)
+pub fn release(pointer: u64) -> bool needs { x86.Mmio } {
+    if pointer < 6291472 || pointer >= 6307840 || (pointer & 15) != 0 { return false }
+    loop (block: u64 = 6291456, previous: u64 = 0) {
+        if block >= pointer { return false }
+        let length = span(block)
+        if length == 0 { return false }
+        let next = block + length
+        if block + 16 == pointer {
+            if x86.Mmio.read64(block + 8) != 1 { return false }
+            let start = if previous != 0 && x86.Mmio.read64(previous + 8) == 0 { previous } else { block }
+            let end = if next < 6307840 && x86.Mmio.read64(next + 8) == 0 { next + span(next) } else { next }
+            x86.Mmio.write64(start, end - start)
+            x86.Mmio.write64(start + 8, 0)
+            return true
+        }
+        continue(next, block)
+    }
+}
