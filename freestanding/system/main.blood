@@ -46,8 +46,19 @@ pub fn main() -> u8 {
         if !x86.heap.release(c) || x86.heap.allocate(1) != a { return 112 }
         if x86.Mmio.read64(b) != 17 || x86.Mmio.read64(b + 4992) != 23 { return 113 }
         if !x86.heap.release(a) || !x86.heap.release(b) { return 114 }
-        if x86.heap.allocate(16368) != a || x86.heap.allocate(1) != 0 { return 115 }
+        if x86.heap.allocate(16368) != a { return 115 }
+        x86.Mmio.write64(a, 1234)
+        let guard = x86.physical.allocate()
+        if !x86.paging.map(6311936, guard) || x86.heap.allocate(8192) != 0 { return 118 }
+        if x86.paging.unmap(6311936) != guard || !x86.physical.release(guard) { return 119 }
+        let large = x86.heap.allocate(8192)
+        if large != 6307856 || x86.Mmio.read64(a) != 1234 { return 120 }
+        x86.Mmio.write64(large + 8184, 99)
+        if !x86.heap.release(large) { return 121 }
         if !x86.heap.release(a) { return 116 }
+        if x86.heap.allocate(65536) != a || x86.heap.allocate(2097136) != 0 { return 122 }
+        x86.Mmio.write64(a + 65528, 88)
+        if !x86.heap.release(a) { return 123 }
         x86.Ports.out8(233, 72)
         x86.Ports.out8(233, 69)
         x86.Ports.out8(233, 65)
