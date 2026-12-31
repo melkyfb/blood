@@ -153,7 +153,11 @@ the BIOS directory. Only 4 KiB supervisor read/write mappings in the
 6–8 MiB virtual window are accepted. Each physical allocation has at
 most one mapping through this API. Unmap returns the physical address
 and performs local INVLPG before release is possible. No SMP shootdown,
-user mappings, execute protection or address-space switching is provided.
+user mappings or address-space switching is provided. Startup checks CPUID
+and enables EFER.NXE when supported. The directory entry marks the entire
+window non-executable, including future heap extensions. Without NX, init
+returns false and leaves the directory slot empty. The initial identity map
+retains its original large-page permissions.
 The system sample remaps one virtual address across two physical pages
 and verifies that the first page retained its original contents.
 

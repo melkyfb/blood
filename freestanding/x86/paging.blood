@@ -4,6 +4,8 @@ namespace x86.paging
 /// Only valid with the BIOS loader's single-CPU page tables and IF clear.
 @overflow(wrap)
 pub fn init() -> bool needs { x86.Mmio, x86.Ring0 } {
+    // Refuse executable data mappings on CPUs without EFER.NXE.
+    if (x86.Ring0.efer_low() & 2048) == 0 { return false }
     if x86.Ring0.read_cr3() != 4096 || x86.Mmio.read64(12312) != 0 { return false }
     if !x86.e820.usable(32768, 4096) { return false }
     loop (entry: u64 = 32768) {
@@ -11,14 +13,14 @@ pub fn init() -> bool needs { x86.Mmio, x86.Ring0 } {
         x86.Mmio.write64(entry, 0)
         continue(entry + 8)
     }
-    x86.Mmio.write64(12312, 32771)
+    x86.Mmio.write64(12312, 9223372036854808579)
     true
 }
 
 @overflow(wrap)
 fn slot(address: u64) -> u64 needs { x86.Mmio, x86.Ring0 } {
     if address < 6291456 || address >= 8388608 || (address & 4095) != 0 { return 0 }
-    if x86.Ring0.read_cr3() != 4096 || (x86.Mmio.read64(12312) & 18446744073709551583) != 32771 { return 0 }
+    if x86.Ring0.read_cr3() != 4096 || (x86.Mmio.read64(12312) & 18446744073709551583) != 9223372036854808579 { return 0 }
     32768 + ((address - 6291456) >> 9)
 }
 

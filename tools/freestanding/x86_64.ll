@@ -309,3 +309,9 @@ entry:
   call void asm sideeffect "sti; hlt; cli", "~{memory},~{flags}"()
   ret void
 }
+
+define i32 @bfs_x64_efer_low() #0 {
+entry:
+  %low = call i32 asm sideeffect "rdmsr", "={ax},{cx},~{dx},~{memory}"(i32 -1073741696)
+  ret i32 %low
+}

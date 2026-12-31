@@ -81,6 +81,22 @@ disk "$tmp/system.elf" "$tmp/system.img"
 boot 233 HEAPVMAP system
 boot 233 HEAPVMAP system 8M
 boot 233 2 system 4M
+(args+=(-cpu qemu64,-nx); boot 233 N system)
+
+# Build an isolated startup probe. Fetching a RET byte from the mapped
+# heap must fault with P=1, I/D=1. A missing mapping is not a pass.
+mkdir "$tmp/nx-tool"
+cp "$here"/{blood-freestanding-ld,kernel.ld,x86_64.ll} "$tmp/nx-tool/"
+sed '/^    call blood_entry$/a\
+    movb $0xc3, 0x600010\
+    mov $0x600010, %rax\
+    call *%rax
+/^fatal:$/a\
+    mov 8(%rsp), %rax\
+    outb %al, $0xe9' "$here/start.S" > "$tmp/nx-tool/start.S"
+(cd freestanding/system; PATH="$tmp/nx-tool:$PATH" "$BLOOD_FS_COMPILER" build --offline --target freestanding-x64 -o "$tmp/nx.elf")
+disk "$tmp/nx.elf" "$tmp/nx.img"
+boot 233 $'HEAPVMA\x11!\x0e' nx
 
 test -z "$(nm -u "$tmp/edu.elf")"
 disk --edu "$tmp/edu.elf" "$tmp/edu.img"

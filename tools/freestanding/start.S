@@ -6,6 +6,7 @@ _start:
     lea stack_top(%rip), %rsp
     call install_segments
     call install_idt
+    call enable_nx
     call blood_entry
     outb %al, $0xe9
 1:  hlt
@@ -166,3 +167,19 @@ irq_return:
 .global pit_ticks
 pit_ticks:
     .skip 8
+
+.section .text
+enable_nx:
+    mov $0x80000000, %eax
+    cpuid
+    cmp $0x80000001, %eax
+    jb 1f
+    mov $0x80000001, %eax
+    cpuid
+    test $0x100000, %edx
+    jz 1f
+    mov $0xc0000080, %ecx
+    rdmsr
+    or $0x800, %eax
+    wrmsr
+1:  ret

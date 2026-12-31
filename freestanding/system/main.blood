@@ -17,6 +17,10 @@ pub fn main() -> u8 {
         if x86.physical.release(2097152) || x86.physical.release(4194305) { return 54 }
         if !x86.physical.release(first) || x86.physical.release(first) { return 55 }
         if x86.physical.allocate() != first { return 56 }
+        if (x86.Ring0.efer_low() & 2048) == 0 {
+            if x86.paging.init() || x86.Mmio.read64(12312) != 0 { return 124 }
+            return 78
+        }
         if !x86.paging.init() || x86.paging.init() { return 57 }
         let window: u64 = 6291456
         if x86.paging.map(0, first) || x86.paging.map(6291457, first) { return 97 }
