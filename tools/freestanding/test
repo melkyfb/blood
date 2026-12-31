@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export LC_ALL=C
+cd "$(dirname "$0")"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+elf=$tmp/test.elf
+src=../../examples/bare-metal/main.blood
+./build "$src" "$elf"
+readelf -h "$elf" | grep -q "Class: *ELF64"
+readelf -h "$elf" | grep -q "Machine: *Advanced Micro Devices X86-64"
+readelf -h "$elf" | grep -q "Type: *EXEC"
+readelf -h "$elf" | grep -q 'Entry point address: *0x200000'
+readelf -h "$elf.o" | grep -q 'REL (Relocatable file)'
+readelf -lW "$elf" | awk '
+/LOAD/ && /R E/ { code++ }
+/LOAD/ && /RW / { stack++ }
+/INTERP|DYNAMIC|TLS|RWE/ { bad=1 }
+END { exit (bad || code != 1 || stack != 1) }'
+test "$(nm "$elf" | awk '$3 == "_start" {print $1}')" = 0000000000200000
+test -z "$(nm -u "$elf")"
+objdump -d "$elf" | grep -q 'mov.*\$0x42,%al'
+sed 's/66/67/' "$src" > "$tmp/change.blood"
+./build "$tmp/change.blood" "$tmp/second"
+objdump -d "$tmp/second" | grep -q 'mov.*\$0x43,%al'
+echo 'namespace kernel
+pub fn main() -> u8 needs { std.sys.Env } { std.os.args().len().to_u8() }' > "$tmp/host.blood"
+if ./build "$tmp/host.blood" "$tmp/bad" > "$tmp/log" 2>&1; then
+    exit 1
+fi
+grep "Expected a single" "$tmp/log" || { cat "$tmp/log"; exit 1; }
+test ! -e "$tmp/bad"

@@ -1,0 +1,6 @@
+namespace kernel
+
+// ASCII B on the QEMU debug console.
+pub fn main() -> u8 {
+    66
+}

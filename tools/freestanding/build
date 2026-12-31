@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+src=${1:-"$here/../../examples/bare-metal/main.blood"}
+out=${2:-kernel.elf}
+script=${3:-"$here/kernel.ld"}
+cc=${BLOOD_CC:-clang}
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir "$tmp/kernel"
+cp "$src" "$tmp/kernel/main.blood"
+cat > "$tmp/kernel/package.blood" <<'PKG'
+Package {
+    name: "kernel"
+    version: "0.1.0"
+    entry: "kernel.main"
+}
+PKG
+(
+    cd "$tmp/kernel"
+    unset BLOOD_DB
+    export BLOOD_CPU=generic
+    blood check
+    blood lint
+    blood build --offline --emit ir -o ../ir
+)
+# Only import a leaf function. Keep Blood's fastcc behind a SysV shim.
+awk '
+/^define hidden fastcc (noundef )?i8 @blood\$kernel_kernel\.main\$[a-f0-9]+\(\)/ {
+    active=1
+    count++
+    print "define internal fastcc i8 @leaf() nounwind noredzone {"
+    next
+}
+active && /^}/ { print; active=0; next }
+active {
+    if ($0 ~ /[@!#]|call|invoke|asm| alloca |load|store|ptr|float|double|<|>/) bad=1
+    print
+}
+END {
+    if (active || bad || count != 1) {
+        print "Expected a single kernel.main() -> u8 without runtime dependencies" > "/dev/stderr"
+        exit 1
+    }
+    print "define i8 @blood_entry() nounwind noredzone {"
+    print "  %value = call fastcc i8 @leaf()"
+    print "  ret i8 %value\n}"
+}' "$tmp"/ir/*.ll > "$tmp/kernel.ll"
+flags=(--target=x86_64-unknown-none-elf -ffreestanding -fno-pic -mno-red-zone -mcmodel=small -mgeneral-regs-only)
+"$cc" "${flags[@]}" -Wno-override-module -O2 -c "$tmp/kernel.ll" -o "$tmp/kernel.o"
+"$cc" "${flags[@]}" -c "$here/start.S" -o "$tmp/start.o"
+ld -m elf_x86_64 -static --fatal-warnings --no-undefined -T "$script" -o "$tmp/kernel.elf" "$tmp/start.o" "$tmp/kernel.o"
+cp "$tmp/kernel.o" "${out}.o"
+cp "$tmp/kernel.elf" "$out"
