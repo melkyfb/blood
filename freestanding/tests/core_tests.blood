@@ -61,3 +61,14 @@ test "frame tokens exhaust and recycle a bounded extent" {
     assert frames.address(18446744073709547520, 1) == 0
     assert frames.address(4096, 9223372036854775808) == 262144
 }
+
+test "round robin skips blocked tasks and wraps at bit 63" {
+    assert scheduler.next(0, 1) == 0
+    assert scheduler.next(10, 0) == 2
+    assert scheduler.next(10, 2) == 8
+    assert scheduler.next(10, 8) == 2
+    assert scheduler.next(10, 4) == 8
+    assert scheduler.next(8, 8) == 8
+    assert scheduler.next(7, 3) == 0
+    assert scheduler.next(9223372036854775809, 9223372036854775808) == 1
+}

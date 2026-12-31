@@ -1,0 +1,11 @@
+namespace core.scheduler
+
+/// Each ready task owns one bit. Zero means idle or an invalid cursor.
+/// Select the next higher ready bit, wrapping to the lowest on exhaustion.
+@overflow(wrap)
+pub fn next(ready: u64, previous: u64) -> u64 {
+    if previous != 0 && (previous & (previous - 1)) != 0 { return 0 }
+    let higher = ready & (0 - (previous << 1))
+    let pool = if higher == 0 { ready } else { higher }
+    pool & (0 - pool)
+}
