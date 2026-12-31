@@ -1,6 +1,6 @@
-# Biblioteca
+# Standard library
 
-std/os/net.blood e std/rt/blocking.blood contêm referências a pthread.
-O compilador hospedeiro pode utilizar serviços do sistema. O ELF de teste
-só recebe a função escalar. O teste negativo usa std.os.args com std.sys.Env
-para verificar que o serviço não atravessa a fronteira.
+std/os/net.blood and std/rt/blocking.blood contain pthread references.
+The host compiler may use system services. The test ELF receives
+only the scalar function. The negative test uses std.os.args with std.sys.Env
+to verify that the service does not cross the boundary.

@@ -4,20 +4,20 @@ Self-hosting language written in Blood (native host bindings where needed). **Go
 
 ## Route
 
-Read [skills/blood/SKILL.md](skills/blood/SKILL.md), [docs/style.md](docs/style.md), and [docs/invariants.md](docs/invariants.md) before editing or opening a PR.
+Before editing/PRs read [Blood skill](skills/blood/SKILL.md), [style](docs/style.md), [invariants](docs/invariants.md). Fork: [English required](docs/freestanding/LANGUAGE.md).
 
 - **Write Blood (syntax, idioms, CLI, stdlib & `pkg/`):** [skills/blood/SKILL.md](skills/blood/SKILL.md)
 - **Compiler/stdlib/pkg workflow:** [docs/compiler-workflow.md](docs/compiler-workflow.md)
 - **Style, naming, UI & build DSLs:** [docs/style.md](docs/style.md) (naming, folders, visibility, APIs, [build DSLs](docs/style.md#build-dsls-from-ordinary-functions), lint), [native and terminal UI](docs/guide/ui.md).
 - **Visibility today:** write `pub` on exported items and exported `pub struct` fields, `priv` on hidden ones; never leave new helpers bare. Before changing an existing `priv`, check the [planned visibility rules](docs/style.md#visibility).
-- **Architecture, owners & PR review:** [docs/invariants.md](docs/invariants.md) (check before adding a helper, parser, walker, or cache).
+- **Owners & PR review:** [docs/invariants.md](docs/invariants.md) (check before adding a helper, parser, walker, or cache).
 - **Defaults & trust boundaries:** [docs/blood-defaults.md](docs/blood-defaults.md)
 - **Profiling & speed:** [docs/guide/perf.md](docs/guide/perf.md)
 - **Releasing:** [docs/releasing.md](docs/releasing.md)
 - **Security:** [.github/SECURITY.md](.github/SECURITY.md)
 - **Open work:** GitHub Issues (`pain`, `debt`)
 - **Doc freshness:** query live symbols/docs via `blood map` / `blood show` (no copied inventories); keep `AGENTS.md` <= 8 KiB, zero `file:line` refs or broken paths, and tag slim invariant docs `Status: normative` in lines 1-5.
-- **Package-local guides:** `compiler/llvm/AGENTS.md`, `pkg/ui/AGENTS.md`, `pkg/ui/linux/AGENTS.md`, `pkg/terminal/AGENTS.md`
+- **Local guides:** `compiler/llvm/AGENTS.md`, `pkg/ui/AGENTS.md`, `pkg/ui/linux/AGENTS.md`, `pkg/terminal/AGENTS.md`
 
 ## Workflow
 

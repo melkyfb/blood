@@ -1,12 +1,12 @@
-# Perfis
+# Profiles
 
-compiler/codegen/target_profile.blood centraliza TargetSpec e TargetProfile.
-compiler/drive_core/target.blood consome os perfis. Falta um destino
-x86_64-unknown-none-elf. O protótipo fornece esse triple ao llc e ao Clang
-para o assembly. BLOOD_CPU=generic evita herdar o modelo da CPU local.
-O IR inicial ainda usa o layout do Linux x86-64.
+compiler/codegen/target_profile.blood centralizes TargetSpec and TargetProfile.
+compiler/drive_core/target.blood consumes the profiles. The
+x86_64-unknown-none-elf target is missing. The prototype supplies that triple
+to llc and Clang for assembly. BLOOD_CPU=generic avoids inheriting the local CPU model.
+The initial IR still uses the Linux x86-64 layout.
 
-A branch experimental upstream/simon/os-pr03-target-none (763d947fd)
-introduz none-x64, mas documenta dependências de C e TLS e preserva a
-red zone. A integração dessa revisão exige resolver conflitos em TargetSpec,
-emissão e driver. Ela não foi incorporada.
+The experimental upstream/simon/os-pr03-target-none branch (763d947fd)
+introduces none-x64, but documents C and TLS dependencies and preserves
+the red zone. Integrating that revision requires resolving conflicts in
+TargetSpec, emission and the driver. It has not been incorporated.

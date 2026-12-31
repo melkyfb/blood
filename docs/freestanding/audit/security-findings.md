@@ -1,6 +1,6 @@
-# Riscos em aberto
+# Open risks
 
-A seleção textual de IR pode quebrar com mudanças do compilador. O teste
-confere que uma chamada hospedada é recusada. A imagem usa segmentos RX
-e RW separados. O carregador ainda deverá configurar as páginas e NX.
-Não há IDT, proteção de pilha ou validação de scripts externos.
+Textual IR selection may break when the compiler changes. The test
+checks that a hosted call is rejected. The image uses separate RX
+and RW segments. The loader still needs to configure pages and NX.
+There is no IDT, stack protection or validation of external scripts.
