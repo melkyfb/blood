@@ -192,3 +192,9 @@ NX mappings at 8 and 10 MiB. Zero indicates missing or unsupported tables.
 This path assumes trusted PC firmware, 32-bit table addresses, tables up
 to 64 KiB within individual 2 MiB windows and the default local APIC base.
 It rejects x2APIC entries and address overrides.
+
+After discovery, x86.apic.init verifies CPUID and IA32_APIC_BASE on the
+bootstrap processor. It maps the local xAPIC at 8 MiB through the page
+table at 0x9000, checks the hardware ID and enables the controller with
+spurious vector 255. Keep interrupts disabled. This sample does not
+install external APIC interrupt handlers or change the PIC routing.

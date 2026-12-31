@@ -315,3 +315,15 @@ entry:
   %low = call i32 asm sideeffect "rdmsr", "={ax},{cx},~{dx},~{memory}"(i32 -1073741696)
   ret i32 %low
 }
+
+define i64 @bfs_x64_apic_base() #0 {
+entry:
+  %pair = call { i32, i32 } asm sideeffect "rdmsr", "={ax},={dx},{cx},~{memory}"(i32 27)
+  %lo = extractvalue { i32, i32 } %pair, 0
+  %hi = extractvalue { i32, i32 } %pair, 1
+  %low = zext i32 %lo to i64
+  %high = zext i32 %hi to i64
+  %upper = shl i64 %high, 32
+  %v = or i64 %upper, %low
+  ret i64 %v
+}

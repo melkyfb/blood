@@ -1,0 +1,28 @@
+namespace x86.apic
+
+/// Bind the bootstrap xAPIC at 8 MiB with PCD, PWT and NX. Keep IF clear.
+@overflow(wrap)
+pub fn init() -> bool needs { x86.Cpu, x86.Ring0, x86.Mmio } {
+    if (x86.Cpu.cpuid_edx(1, 0) & 512) == 0 { return false }
+    // Default address, BSP and hardware enable set, x2APIC clear.
+    if x86.Ring0.apic_base() != 4276095232 { return false }
+    if x86.Ring0.read_cr3() != 4096 || (x86.Ring0.efer_low() & 2048) == 0 { return false }
+    if x86.Mmio.read64(12320) != 0 || !x86.e820.usable(36864, 4096) { return false }
+    loop (p: u64 = 36864) {
+        if p == 40960 { break }
+        x86.Mmio.write64(p, 0)
+        continue(p + 8)
+    }
+    x86.Mmio.write64(36864, 4276092955)
+    x86.Mmio.write64(12320, 9223372036854812675)
+    x86.Ring0.invlpg(8388608)
+    if (x86.Mmio.read32(8388656) & 255) < 16 { return false }
+    if id() != (x86.Cpu.cpuid_ebx(1, 0) >> 24).to_u8() { return false }
+    let svr = x86.Mmio.read32(8388848)
+    x86.Mmio.write32(8388848, svr | 511)
+    (x86.Mmio.read32(8388848) & 511) == 511
+}
+
+pub fn id() -> u8 needs { x86.Mmio } {
+    (x86.Mmio.read32(8388640) >> 24).to_u8()
+}
