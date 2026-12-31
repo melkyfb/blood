@@ -225,7 +225,7 @@ priv fn link_flags_for_target(
 /// `link_flags_for_target` for `target` on the physical host: gathers `BLOOD_NO_RELR`, the physical
 /// host `Target` (never `BLOOD_NATIVE_TARGET`), and the running glibc version
 /// only for an eligible Release GNU/Linux link, then calls that exact pure flag decision.
-priv fn link_flags_target(target: Target, purpose: EmitPurpose, flavor: LinkFlavor) -> Vec<str> {
+pub fn link_flags_target(target: Target, purpose: EmitPurpose, flavor: LinkFlavor) -> Vec<str> {
     let host = physical_host_target()
     if !(purpose is EmitPurpose.Release) || flavor is LinkFlavor.Apple {
         return link_flags_for_target(target, purpose, flavor, host, "", false)
