@@ -1,6 +1,6 @@
 # Runtime
 
-compiler/llvm/runtime/libc.blood chama malloc. O alocador de
-runtime/freestanding.blood tem testes para wasm32 e usa memória linear.
-O exemplo exclui ambos e dispensa heap. Chamadas de trap ou auxiliares
-de memória exigirão implementações próprias antes de ampliar o suporte.
+compiler/llvm/runtime/libc.blood calls malloc. The allocator in
+runtime/freestanding.blood has wasm32 tests and uses linear memory.
+The example excludes both and does not require a heap. Trap calls or
+memory helpers will require dedicated implementations before support expands.

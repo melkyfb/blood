@@ -1,7 +1,7 @@
-# ABI experimental
+# Experimental ABI
 
-_start desativa interrupções mascaráveis, limpa DF e alinha RSP em 16
-bytes antes de call. A pilha reserva 16 KiB. blood_entry usa ABI SysV
-e invoca a função interna com fastcc. AL transporta o retorno u8.
-O IR recebe noredzone explicitamente. Apenas registradores gerais são
-solicitados ao Clang. Não há suporte a parâmetros ou tipos compostos.
+_start disables maskable interrupts, clears DF and aligns RSP to a
+16-byte boundary before call. The stack reserves 16 KiB. blood_entry uses the
+SysV ABI and invokes the internal function with fastcc. AL carries the u8 return.
+The IR explicitly receives noredzone. Clang is asked to use general-purpose
+registers only. Parameters and composite types are not supported.
