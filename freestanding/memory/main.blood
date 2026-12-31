@@ -1,0 +1,28 @@
+namespace memory
+
+/// The QEMU PC fixture reserves the last 256 KiB of the identity map.
+@overflow(wrap)
+pub fn main() -> u8 {
+    provide { x86.Mmio, x86.Ports } {
+        loop (free: u64 = 18446744073709551615, index: u64 = 0) {
+            let token = core.frames.first(free)
+            if token == 0 {
+                if index != 64 { return 49 }
+                break
+            }
+            let page = core.frames.address(3932160, token)
+            if page != 3932160 + index * 4096 { return 50 }
+            x86.Mmio.write64(page, index)
+            continue(core.frames.take(free), index + 1)
+        }
+        x86.Ports.out8(233, 82)
+        let recycled = core.frames.release(0, 2)
+        let second = core.frames.address(3932160, core.frames.first(recycled))
+        if x86.Mmio.read64(second) != 1 { return 51 }
+        x86.Mmio.write64(second, 99)
+        if x86.Mmio.read64(second) != 99 { return 52 }
+        x86.Ports.out8(233, 65)
+        if x86.Mmio.read64(3932160) != 0 || x86.Mmio.read64(4190208) != 63 { return 53 }
+        77
+    }
+}

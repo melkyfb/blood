@@ -11,5 +11,6 @@ SECTIONS {
     . = ALIGN(4096);
     .data : { *(.data .data.*) } :data
     .bss (NOLOAD) : { *(.bss .bss.*) } :data
+    ASSERT(. <= 0x3c0000, "Kernel overlaps the bootstrap frame pool")
     /DISCARD/ : { *(.comment .note.GNU-stack) }
 }

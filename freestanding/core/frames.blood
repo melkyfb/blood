@@ -1,0 +1,26 @@
+namespace core.frames
+
+/// One set bit per free 4 KiB frame in a caller-owned 256 KiB extent.
+/// A zero result means exhaustion. Retain the token until release.
+@overflow(wrap)
+pub fn first(free: u64) -> u64 { free & (0 - free) }
+
+/// Clear the lowest free bit after obtaining its token with first.
+@overflow(wrap)
+pub fn take(free: u64) -> u64 { free & (free - 1) }
+
+/// Zero, composite and already-free tokens leave the bitmap unchanged.
+pub fn release(free: u64, token: u64) -> u64 {
+    if core.align.valid(token) { free | token } else { free }
+}
+
+/// Zero signals an invalid token, null base, misalignment or wrapping extent.
+@overflow(wrap)
+pub fn address(base: u64, token: u64) -> u64 {
+    if base == 0 || !core.align.aligned(base, 4096) { return 0 }
+    if base + 262143 < base || !core.align.valid(token) { return 0 }
+    loop (bit: u64 = token, page: u64 = base) {
+        if bit == 1 { return page }
+        continue(bit >> 1, page + 4096)
+    }
+}

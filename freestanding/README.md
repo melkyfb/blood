@@ -111,3 +111,18 @@ The test checks delivery and acknowledgement, not elapsed time.
 Keep other IRQs masked. Their gates handle PIC acknowledgement, including
 spurious IRQ7 and IRQ15, but have no device drivers. The sample assumes a
 single CPU and legacy PIC routing. It does not configure an APIC.
+
+## Bootstrap physical frames
+
+The default linker script reserves [0x3c0000, 0x400000) for a 64-frame
+pool in the QEMU PC identity map. The memory sample uses volatile accesses
+to touch each 4 KiB frame and verify reuse after exhaustion. This fixed
+range assumes the test machine's RAM layout. A hardware port must obtain
+usable extents from its boot memory map and exclude reserved regions.
+
+The caller owns a 64-bit free bitmap per extent. Initialize it with ones
+only for available frames. Save the one-bit token from `core.frames.first`,
+check for zero, resolve the address, then replace the bitmap with
+`core.frames.take` using the same snapshot. Return a live token to its
+original bitmap with `core.frames.release`. The caller must serialize
+updates, prevent stale token reuse and clear pages before sharing them.

@@ -46,3 +46,18 @@ test "device registers require a bounded naturally aligned access" {
     assert address.register(4096, 15, 8, 8) == 0
     assert address.register(18446744073709551615, 8, 2, 1) == 0
 }
+
+test "frame tokens exhaust and recycle a bounded extent" {
+    assert frames.first(0) == 0
+    assert frames.take(0) == 0
+    assert frames.first(10) == 2
+    assert frames.take(10) == 8
+    assert frames.release(8, 2) == 10
+    assert frames.release(10, 2) == 10
+    assert frames.release(8, 3) == 8
+    assert frames.address(4096, 0) == 0
+    assert frames.address(4096, 3) == 0
+    assert frames.address(4097, 1) == 0
+    assert frames.address(18446744073709547520, 1) == 0
+    assert frames.address(4096, 9223372036854775808) == 262144
+}
