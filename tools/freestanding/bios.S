@@ -1,0 +1,99 @@
+# Test disk layout: boot sector followed by 64 sectors of trusted ELF64.
+.code16
+.global _start
+_start:
+    cli
+    xor %ax, %ax
+    mov %ax, %ss
+    mov $0x7c00, %sp
+    mov %ax, %ds
+    sti
+    mov $packet, %si
+    mov $0x42, %ah
+    int $0x13
+    jc fail
+    cli
+    in $0x92, %al
+    and $0xfe, %al
+    or $2, %al
+    out %al, $0x92
+    lgdt descriptor
+    mov %cr0, %eax
+    or $1, %eax
+    mov %eax, %cr0
+    ljmp $8, $protected
+fail:
+    cli
+    mov $'!', %al
+    out %al, $0xe9
+1:  hlt
+    jmp 1b
+
+.balign 8
+packet:
+    .byte 16, 0
+    .word 64, 0, 0x1000
+    .quad 1
+gdt:
+    .quad 0
+    .quad 0x00cf9a000000ffff
+    .quad 0x00cf92000000ffff
+    .quad 0x00af9a000000ffff
+descriptor:
+    .word descriptor-gdt-1
+    .long gdt
+
+.code32
+.set image, 0x10000
+protected:
+    mov $16, %ax
+    mov %ax, %ds
+    mov %ax, %es
+    mov %ax, %ss
+    mov $0x7c00, %esp
+    cld
+    # The disk builder checks all offsets and sizes before packaging.
+    mov image+32, %ebx
+    add $image, %ebx
+    movzwl image+56, %ebp
+segment:
+    mov 8(%ebx), %esi
+    add $image, %esi
+    mov 24(%ebx), %edi
+    mov 32(%ebx), %ecx
+    rep movsb
+    mov 40(%ebx), %ecx
+    sub 32(%ebx), %ecx
+    xor %eax, %eax
+    rep stosb
+    add $56, %ebx
+    dec %ebp
+    jnz segment
+
+    # Identity map the first 4 MiB using two large pages.
+    mov $0x1000, %edi
+    mov $3072, %ecx
+    rep stosl
+    movl $0x2003, 0x1000
+    movl $0x3003, 0x2000
+    movl $0x83, 0x3000
+    movl $0x200083, 0x3008
+    mov %cr4, %eax
+    or $0x20, %eax
+    mov %eax, %cr4
+    mov $0x1000, %eax
+    mov %eax, %cr3
+    mov $0xc0000080, %ecx
+    rdmsr
+    or $0x100, %eax
+    wrmsr
+    mov %cr0, %eax
+    or $0x80000000, %eax
+    mov %eax, %cr0
+    ljmp $24, $long_mode
+.code64
+long_mode:
+    mov image+24, %eax
+    jmp *%rax
+.org 510
+.word 0xaa55

@@ -25,3 +25,26 @@ boot() {
 boot "$src" B
 sed 's/66/67/' "$src" > "$tmp/change.blood"
 boot "$tmp/change.blood" C
+
+# Boot from disk alone. Relocate the second ELF to exercise e_entry and p_paddr.
+bios_boot() {
+    ./disk "$1" "$tmp/$2.img"
+    : > "$tmp/log"
+    status=0
+    timeout 4s qemu-system-x86_64 "${args[@]}" -accel tcg -m 64M -nodefaults \
+        -display none -no-reboot -nic none -boot c \
+        -drive file="$tmp/$2.img",format=raw,if=ide -debugcon file:"$tmp/log" || status=$?
+    [[ $status == 124 ]]
+    printf %s "$2" | cmp - "$tmp/log"
+    echo "PASS: BIOS disk returned $2 on port 0xe9"
+}
+bios_boot "$tmp/kernel.elf" C
+sed 's/0x200000/0x280000/' kernel.ld > "$tmp/relocated.ld"
+./build "$src" "$tmp/moved" "$tmp/relocated.ld"
+bios_boot "$tmp/moved" B
+head -c 128 "$tmp/moved" > "$tmp/truncated"
+if ./disk "$tmp/truncated" "$tmp/bad.img" 2>"$tmp/error"; then
+    exit 1
+fi
+grep -q 'two program headers' "$tmp/error"
+test ! -e "$tmp/bad.img"

@@ -53,3 +53,27 @@ Esse ensaio não valida Limine, UEFI nem boot autônomo em hardware.
 Cada execução deve escrever exatamente um byte na porta 0xe9. O teste
 interrompe a VM após quatro segundos porque o programa termina em HLT.
 Uma saída antecipada ou um byte incorreto reprova o teste.
+
+## Disco BIOS experimental
+
+O segundo caminho de boot usa apenas um disco IDE virtual e SeaBIOS.
+Requer Python 3, GNU as e ld. A saída precisa ser um arquivo novo.
+
+```sh
+tools/freestanding/build
+tools/freestanding/disk kernel.elf kernel.img
+qemu-system-x86_64 -accel tcg -m 64M -nodefaults -display none -nic none \
+    -boot c -drive file=kernel.img,format=raw,if=ide -debugcon stdio
+```
+
+O console exibe B e o convidado permanece em HLT. Use Ctrl+C para sair.
+O primeiro setor lê 64 setores por INT 13h, ativa A20 e entra em modo
+protegido. Copia os dois segmentos para p_paddr, zera o restante até
+p_memsz, configura paginação e entra em long mode. O salto usa e_entry.
+O teste automatizado também cobre um ELF ligado em 0x280000.
+
+Use apenas imagens geradas localmente e mantidas intactas. A validação
+acontece na montagem do disco e o setor de boot confia nos bytes lidos.
+O formato aceita até 32 KiB de ELF e dois segmentos PT_LOAD ordenados
+RX e RW entre 2 e 4 MiB com endereços físicos e virtuais iguais. A paginação
+inicial é RWX. A imagem é para testes em VM, sem suporte UEFI ou Limine.
