@@ -201,8 +201,22 @@ install external APIC interrupt handlers or change the PIC routing.
 
 The QEMU PC sample copies a SIPI trampoline to 0xa000 and sends directed
 INIT and STARTUP IPIs. Each secondary CPU loads the shared page tables,
-enters long mode and signals its own ID at 0x5800 before parking with IF
+enters long mode and signals its own ID at 0x5800 before waiting with IF
 clear. The bootstrap CPU checks every acknowledgement with a bounded wait.
 This is a virtual-machine bring-up test. It assumes QEMU delivery timing
 and homogeneous CPUs. Secondary CPUs have no scheduler, TSS or interrupt
 handlers and must not call the heap or change page tables.
+
+## Shared counter test
+
+The bootstrap CPU releases the waiting CPUs through the start flag at
+0x5900. Each CPU increments a shared counter 256 times under one spinlock,
+then atomically increments a separate completion count. The guest reports
+the CPU count only after checking the sum, completion count and final lock
+state. The secondary workers run stackless assembly and halt after the test.
+
+Use x86.Atomic only on naturally aligned 64-bit words in shared RAM. A
+load uses acquire ordering, a store uses release ordering and fetch_add
+returns the old value with acquire-release ordering. x86.lock returns
+false after the supplied attempt budget. Only a successful owner may call
+x86.unlock. The lock is non-recursive and does not mask interrupts.

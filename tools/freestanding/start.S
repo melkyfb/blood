@@ -230,5 +230,23 @@ ap_long:
     shr $24, %ebx
     # One acknowledgement byte per initial APIC ID. No shared stack.
     movb $1, 0x5800(%rbx)
+    # Shared test mailbox: start flag, spinlock, protected sum, completions.
+wait_start:
+    pause
+    cmpq $1, 0x5900
+    jne wait_start
+    mov $256, %ecx
+    mov $1, %edx
+ap_lock:
+    xor %eax, %eax
+    lock cmpxchgq %rdx, 0x5908
+    je ap_owned
+    pause
+    jmp ap_lock
+ap_owned:
+    incq 0x5910
+    movq $0, 0x5908
+    loop ap_lock
+    lock incq 0x5918
 1:  hlt
     jmp 1b

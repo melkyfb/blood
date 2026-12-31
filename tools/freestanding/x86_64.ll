@@ -334,3 +334,47 @@ entry:
   call void @bfs_prepare_ap()
   ret void
 }
+
+define internal ptr @atomic_address(i64 %address) #0 {
+entry:
+  %low = and i64 %address, 7
+  %aligned = icmp eq i64 %low, 0
+  %nonzero = icmp ne i64 %address, 0
+  %ok = and i1 %aligned, %nonzero
+  br i1 %ok, label %access, label %bad
+bad:
+  call void @llvm.trap()
+  unreachable
+access:
+  %p = inttoptr i64 %address to ptr
+  ret ptr %p
+}
+
+define i64 @bfs_x64_acquire_load(i64) #0 {
+entry:
+  %p = call ptr @atomic_address(i64 %0)
+  %v = load atomic i64, ptr %p acquire, align 8
+  ret i64 %v
+}
+
+define void @bfs_x64_release_store(i64, i64) #0 {
+entry:
+  %p = call ptr @atomic_address(i64 %0)
+  store atomic i64 %1, ptr %p release, align 8
+  ret void
+}
+
+define i64 @bfs_x64_fetch_add(i64, i64) #0 {
+entry:
+  %p = call ptr @atomic_address(i64 %0)
+  %v = atomicrmw add ptr %p, i64 %1 acq_rel
+  ret i64 %v
+}
+
+define i64 @bfs_x64_try_lock(i64) #0 {
+entry:
+  %p = call ptr @atomic_address(i64 %0)
+  %pair = cmpxchg ptr %p, i64 0, i64 1 acquire monotonic
+  %old = extractvalue { i64, i1 } %pair, 0
+  ret i64 %old
+}

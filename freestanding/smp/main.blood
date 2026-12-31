@@ -2,11 +2,33 @@ namespace smp
 
 @overflow(wrap)
 pub fn main() -> u8 {
-    provide { x86.Mmio, x86.Ring0, x86.Cpu } {
+    provide { x86.Mmio, x86.Ring0, x86.Cpu, x86.Atomic } {
         let count = x86.acpi.discover()
         if count == 0 { return 48 }
         if !x86.apic.init() || x86.apic.init() { return 65 }
+        x86.Atomic.store(22784, 0)
+        x86.Atomic.store(22792, 0)
+        x86.Atomic.store(22800, 0)
+        x86.Atomic.store(22808, 0)
         if !x86.apic.start(count) { return 66 }
+        if !x86.lock(22792, 1) || x86.lock(22792, 4) { return 67 }
+        x86.unlock(22792)
+        x86.Atomic.store(22784, 1)
+        loop (i: u64 = 0) {
+            if i == 256 { break }
+            if !x86.lock(22792, 1000000) { return 68 }
+            x86.Mmio.write64(22800, x86.Mmio.read64(22800) + 1)
+            x86.unlock(22792)
+            continue(i + 1)
+        }
+        if x86.Atomic.fetch_add(22808, 1) >= count { return 69 }
+        loop (i: u64 = 0) {
+            if x86.Atomic.load(22808) == count { break }
+            if i == 1000000 { return 70 }
+            x86.Cpu.pause()
+            continue(i + 1)
+        }
+        if x86.Mmio.read64(22800) != count * 256 || x86.Atomic.load(22792) != 0 { return 71 }
         (48 + count).to_u8()
     }
 }
