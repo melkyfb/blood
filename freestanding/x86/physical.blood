@@ -1,0 +1,39 @@
+namespace x86.physical
+
+/// One state byte per frame at 0x6000. Initialize once on the boot CPU.
+/// The managed range [4 MiB, 20 MiB) excludes the loader and kernel.
+@overflow(wrap)
+pub fn init() needs { x86.Mmio } {
+    loop (i: u64 = 0) {
+        if i == 4096 { break }
+        x86.Mmio.write8(24576 + i, 0)
+        continue(i + 1)
+    }
+}
+
+@overflow(wrap)
+pub fn state(page: u64) -> u64 {
+    if page < 4194304 || page >= 20971520 || (page & 4095) != 0 { return 0 }
+    24576 + ((page - 4194304) >> 12)
+}
+
+/// Return a physical address, or zero on exhaustion. Contents are unspecified.
+@overflow(wrap)
+pub fn allocate() -> u64 needs { x86.Mmio } {
+    loop (i: u64 = 0) {
+        if i == 4096 { return 0 }
+        let page = 4194304 + i * 4096
+        if x86.Mmio.read8(24576 + i) == 0 && x86.e820.usable(page, 4096) {
+            x86.Mmio.write8(24576 + i, 1)
+            return page
+        }
+        continue(i + 1)
+    }
+}
+
+pub fn release(page: u64) -> bool needs { x86.Mmio } {
+    let slot = state(page)
+    if slot == 0 || x86.Mmio.read8(slot) != 1 { return false }
+    x86.Mmio.write8(slot, 0)
+    true
+}

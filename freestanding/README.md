@@ -136,3 +136,12 @@ The system sample uses x86.e820.usable to require containment in enabled
 type 1 memory and reject overlapping reserved regions. This describes
 firmware RAM only. The kernel must still exclude its own allocations.
 The separate direct loader does not provide this BIOS handoff.
+
+## Dynamic physical pages
+
+Call x86.physical.init once on the BIOS boot CPU. The allocator tracks
+4096 frames with one byte each at 0x6000. First-fit allocation checks
+each candidate against E820 within [4 MiB, 20 MiB), above the entire boot
+identity map. Zero indicates exhaustion. A physical address is not a
+pointer until mapped. Release only pages you own. Operations require
+exclusive access and do not clear old contents.

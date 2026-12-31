@@ -77,7 +77,7 @@ test -z "$(nm -u "$tmp/memory.elf")"
 disk "$tmp/memory.elf" "$tmp/memory.img"
 boot 233 RAM memory
 disk "$tmp/system.elf" "$tmp/system.img"
-boot 233 MAP system
+boot 233 PMAP system
 
 test -z "$(nm -u "$tmp/edu.elf")"
 disk --edu "$tmp/edu.elf" "$tmp/edu.img"
