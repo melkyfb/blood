@@ -17,7 +17,7 @@ tools/freestanding/hardware-test
 Use a new disk image path. Run the guest in QEMU only. The demo assumes
 ring 0, long mode, paging, no PCID, a page-aligned CR3 and a debug console
 at port 0xe9. The console normally returns 233 on reads. The demo checks
-CR0, CR3, CPUID and the port value, then writes B and F through Blood.
+STR (TSS selector 0x18), INT3 return, CR0, CR3, CPUID and the port value, then writes B and F through Blood.
 The entry stub writes the return byte S and halts. The test repeats the
 boot with a readback of zero and expects the error byte 4 instead of BFS.
 
@@ -48,7 +48,7 @@ No new language syntax or compiler-wide intrinsic names are required.
 | Service | Operations | Preconditions |
 | --- | --- | --- |
 | x86.Cpu | PAUSE, CPUID, RDTSC, LFENCE, SFENCE, MFENCE | Check CPU features. RDTSC is not serializing. Each CPUID accessor runs a separate query. |
-| x86.Ring0 | CLI, STI, HLT, read CR0/2/3/4, INVLPG | Requires kernel privilege. Configure IRQ gates and the interrupt controller before STI. HLT can resume. INVLPG affects the local CPU. |
+| x86.Ring0 | INT3, STR, CLI, STI, HLT, read CR0/2/3/4, INVLPG | Requires kernel privilege. Configure IRQ gates and the interrupt controller before STI. HLT can resume. INVLPG affects the local CPU. |
 | x86.Ports | IN and OUT with u8, u16 or u32 data and u16 port numbers | Requires port permissions and hardware that supports the selected width. |
 
 The CPU and port instructions carry side effects and a compiler memory clobber. A memory

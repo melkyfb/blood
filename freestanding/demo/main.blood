@@ -4,6 +4,8 @@ namespace demo
 pub fn main() -> u8 {
     provide { x86.Cpu, x86.Ring0, x86.Ports } {
         x86.Ring0.cli()
+        if x86.Ring0.task_selector() != 24 { return 53 }
+        x86.Ring0.breakpoint()
         x86.Cpu.pause()
         if !core.bits.contains_all(x86.Ring0.read_cr0(), 2147483649) { return 49 }
         if !core.align.aligned(x86.Ring0.read_cr3(), 4096) { return 50 }

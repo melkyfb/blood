@@ -283,3 +283,15 @@ access:
 }
 
 attributes #0 = { alwaysinline nounwind noredzone }
+
+define void @bfs_x64_breakpoint() #0 {
+entry:
+  call void asm sideeffect "int3", "~{memory}"()
+  ret void
+}
+
+define zeroext i16 @bfs_x64_task_selector() #0 {
+entry:
+  %v = call i16 asm sideeffect "str $0", "=r,~{memory}"()
+  ret i16 %v
+}

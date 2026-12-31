@@ -23,7 +23,7 @@ export BLOOD_STD_STORE=0
 )
 test -z "$(nm -u "$tmp/demo.elf")"
 objdump -d "$tmp/demo.elf" > "$tmp/demo.asm"
-for instruction in pause cpuid mfence; do
+for instruction in pause cpuid mfence int3 str; do
     grep -qw "$instruction" "$tmp/demo.asm"
 done
 grep -q '%cr0' "$tmp/demo.asm"
