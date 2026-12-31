@@ -213,7 +213,9 @@ The bootstrap CPU releases the waiting CPUs through the start flag at
 0x5900. Each CPU increments a shared counter 256 times under one spinlock,
 then atomically increments a separate completion count. The guest reports
 the CPU count only after checking the sum, completion count and final lock
-state. The secondary workers run stackless assembly and halt after the test.
+state. Secondary CPUs call the compiled Blood entry on private stacks. The BSP
+bit in IA32_APIC_BASE dispatches them directly to the shared Blood worker.
+They record its result and halt after the test.
 
 Use x86.Atomic only on naturally aligned 64-bit words in shared RAM. A
 load uses acquire ordering, a store uses release ordering and fetch_add
