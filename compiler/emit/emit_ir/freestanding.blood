@@ -16,7 +16,7 @@ priv fn freestanding_entry(prog: blood.query.ClosedBundle, link: NativeLinkSpec,
     let rc = emit_resolve_callee_with(prog, entry_unit, consts, mut cache)?
     let idx = rc.abi.return_type.to_u64()
     if rc.failure is .Some(_) || rc.abi.caller_site || rc.abi.params.len() != 0
-        || idx >= rc.abi.types.len() || !(rc.abi.types[idx] is .Scalar(.U8)) {
+        || idx >= rc.abi.types.len() || !(rc.abi.types[idx] is .Scalar { scalar: .U8 }) {
         fail EmitFault.BodyGap { item: "freestanding-x64", reason: "expected an infallible main() -> u8" }
     }
     let syms = emit_unit_syms(prog.units[entry_unit].id, emit_program_label_map(prog))?
