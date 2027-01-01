@@ -41,6 +41,11 @@
 //   keyboard-guide pinning, or `BloodIosLayoutModeEdgeToEdge` to fill the view
 //   and receive `BLOOD_IOS_EV_INSETS`. `initWithSnapshotURL:` is unchanged and
 //   defaults to `BloodIosLayoutModeSafeArea`.
+// - Compatible signature change (no direct-caller edits needed; kept out of
+//   `.Note` to avoid noisy rewrite output): `std.os.term_wait_ex_for` adds a
+//   trailing defaulted `out_fd: i32 = -1i32` parameter (existing 5-arg calls
+//   keep compiling; function-value references must match the new 6-arg
+//   signature).
 
 Migration {
     schema_version: 1
