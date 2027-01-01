@@ -1,0 +1,15 @@
+namespace terminal
+
+pub fn main() -> u8 {
+    provide { x86.Mmio, x86.Ports, x86.Cpu } {
+        x86.console.clear()
+        x86.Mmio.write8(167944, 0)
+        x86.console.put(62)
+        loop {
+            let c = x86.console.key()
+            x86.console.put(c)
+            if c == 10 { break }
+        }
+        75
+    }
+}

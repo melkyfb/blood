@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Exercise the emulated PS/2 controller and inspect the guest VGA text cells."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+
+def command(name, **arguments):
+    vm.stdin.write(json.dumps(dict(execute=name, arguments=arguments)) + "\n")
+    vm.stdin.flush()
+    while True:
+        response = json.loads(vm.stdout.readline())
+        if "error" in response:
+            raise RuntimeError(response)
+        if "return" in response:
+            return response["return"]
+
+def expect(suffix):
+    end = time.monotonic() + 6
+    while time.monotonic() < end:
+        if log.exists() and log.read_bytes().endswith(suffix):
+            return
+        time.sleep(0.02)
+    raise RuntimeError((suffix, log.read_bytes()))
+
+def type_line(line):
+    keys = {" ": "spc", "\n": "ret", "\b": "backspace", ".": "dot"}
+    for c in line + "\n":
+        key = "shift-" + c.lower() if c.isupper() else keys.get(c, c)
+        result = command("human-monitor-command", **{"command-line": f"sendkey {key} 15"})
+        if result:
+            raise RuntimeError(result)
+        time.sleep(0.06)
+
+def screen():
+    command("pmemsave", val=0xb8000, size=4000, filename=str(frame))
+    cells = frame.read_bytes()[::2]
+    return [cells[i:i+80].rstrip() for i in range(0, 2000, 80)]
+
+with tempfile.TemporaryDirectory() as tmp:
+    log, frame = Path(tmp) / "debug", Path(tmp) / "vga"
+    args = ["qemu-system-x86_64", "-accel", "tcg", "-m", "64M", "-nodefaults",
+            "-display", "none", "-no-reboot", "-nic", "none", "-boot", "c",
+            "-drive", f"file={sys.argv[1]},format=raw,if=ide,index=0",
+            "-debugcon", f"file:{log}", "-qmp", "stdio"]
+    vga = "VGA"
+    if os.getenv("QEMU_DATA"):
+        bios = Path(os.environ["QEMU_BIOS"])
+        args += ["-L", os.environ["QEMU_DATA"], "-bios", str(bios)]
+        vga += ",romfile=" + str(bios.with_name("vgabios-stdvga.bin"))
+    args += ["-device", vga]
+    vm = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    try:
+        assert "QMP" in json.loads(vm.stdout.readline())
+        command("qmp_capabilities")
+        expect(b">")
+        type_line("Ax\bb")
+        expect(b"\nK")
+        assert screen()[0] == b">Ab", screen()
+        print("PASS: VGA text and PS/2 shift, backspace and enter")
+    finally:
+        vm.terminate()
+        vm.wait(timeout=5)

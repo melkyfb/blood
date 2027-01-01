@@ -463,3 +463,12 @@ PROGRAM.ELF from the IDE slave instead. The volume builder deliberately
 fragments it. Each FAT link must match both copies, stay within the
 volume and terminate at exactly the required cluster count. A bad chain
 returns F. The same ELF checks apply to embedded and disk programs.
+
+## Text console
+
+The terminal fixture assumes the QEMU PC VGA BIOS has selected 80x25
+color text mode. Blood writes text cells and the hardware cursor, scrolls
+the screen and polls translated PS/2 scan set 1. The keyboard supports
+US letters, Shift for capitals, digits, basic punctuation, Enter and
+Backspace. The keyboard test sends actual virtual key events with QMP
+and reads the VGA framebuffer to check the edited text.

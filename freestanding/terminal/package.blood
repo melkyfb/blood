@@ -1,0 +1,5 @@
+Package {
+    name: "terminal"
+    entry: "terminal.main"
+    deps: [Dep { name: "core" }, Dep { name: "x86", allow_ffi: true }]
+}
