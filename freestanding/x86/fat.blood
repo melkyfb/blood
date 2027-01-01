@@ -57,3 +57,25 @@ pub fn save(size: u64) -> bool needs { x86.Ports, x86.Cpu, x86.Mmio } {
     x86.Mmio.write32(p + 28, size.to_u32())
     x86.ata.write(2080, 164352)
 }
+
+/// Follow the fragmented PROGRAM.ELF chain into the existing ELF staging
+/// area. Publish its length only after reaching EOC at exactly the file size.
+@overflow(wrap)
+pub fn program() -> bool needs { x86.Ports, x86.Cpu, x86.Mmio } {
+    x86.Mmio.write64(102392, 0)
+    let p = find(2327588404059918928, 19525, 70)
+    if p == 0 { return false }
+    let size = x86.Mmio.read32(p + 28).to_u64()
+    if size < 120 || size > 12288 { return false }
+    loop (c: u64 = cluster(p), offset: u64 = 0) {
+        if c < 4 || c >= 128994 { return false }
+        if !x86.ata.read(2078 + c, 102400 + offset) { return false }
+        let next = following(c)
+        if offset + 512 >= size {
+            if next < 268435448 { return false }
+            x86.Mmio.write64(102392, size)
+            return true
+        }
+        continue(next, offset + 512)
+    }
+}

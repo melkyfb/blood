@@ -30,3 +30,20 @@ with open(sys.argv[1], "rb") as f:
     f.seek(2081*512)
     assert f.read(6) == b"saved\n"
 PY
+
+# Boot without an embedded ELF. Alternating clusters force FAT traversal.
+disk "$tmp/process.elf" "$tmp/fromfat.img"
+volume "$tmp/programs.img" --program "$tmp/program.elf"
+(
+    args+=(-drive file="$tmp/programs.img",format=raw,if=ide,index=1)
+    boot 233 USRB fromfat
+    # Two consistent copies of a cyclic chain must still be rejected.
+    python3 - "$tmp/programs.img" <<'PY'
+import sys
+with open(sys.argv[1], "r+b") as f:
+    for sector in (32, 1056):
+        f.seek(sector * 512 + 16)
+        f.write((4).to_bytes(4, "little"))
+PY
+    boot 233 F fromfat
+)

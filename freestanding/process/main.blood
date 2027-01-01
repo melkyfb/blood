@@ -13,6 +13,9 @@ pub fn main() -> u8 {
             return 2
         }
         if !x86.spaces.pool_init() { return 49 }
+        if x86.Mmio.read64(102392) == 0 {
+            if !x86.fat.mount() || !x86.fat.program() { return 70 }
+        }
         if !x86.loader.load() { return 69 }
         x86.processes.init()
         let a = x86.processes.spawn()

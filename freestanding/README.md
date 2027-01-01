@@ -457,3 +457,9 @@ persist sample rewrites the preallocated NOTE.TXT cluster, flushes
 it and updates the directory size. A second boot verifies the bytes.
 This driver targets these generated images only. It has no journal,
 cluster allocator, long names or general FAT directory mutation.
+
+When the BIOS disk has no embedded program, the process fixture reads
+PROGRAM.ELF from the IDE slave instead. The volume builder deliberately
+fragments it. Each FAT link must match both copies, stay within the
+volume and terminate at exactly the required cluster count. A bad chain
+returns F. The same ELF checks apply to embedded and disk programs.
