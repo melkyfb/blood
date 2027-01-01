@@ -4,9 +4,9 @@ _start:
     movabs $0x424c4f4f44, %rax
     cmp %rax, 0x402000
     jne invalid_data
-    cmpq $0, 0x402008
+    cmpq $0, user_bss(%rip)
     jne invalid_data
-    incq 0x402008
+    incq user_bss(%rip)
     call blood_entry
     movzbl %al, %edi
     mov $1, %eax
@@ -17,3 +17,9 @@ invalid_data:
     mov $1, %eax
     syscall
 .section .note.GNU-stack,"",@progbits
+
+.section .data
+.skip 248
+.ascii "/rom/id"
+.byte 0
+.ascii "/tmp/log"

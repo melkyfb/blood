@@ -77,6 +77,11 @@ process_call:
     swapgs
     mov %rsp, %gs:72
     mov %gs:48, %rsp
+    cmp $10, %rax
+    jb 2f
+    cmp $14, %rax
+    jbe vfs_call
+2:
     cmp $8, %rax
     je message_io
     cmp $9, %rax
@@ -222,3 +227,4 @@ process_exit:
     popfq
     ret
 #include "messages.S"
+#include "vfs.S"

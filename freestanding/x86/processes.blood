@@ -20,6 +20,11 @@ pub fn spawn() -> u64 needs { x86.Atomic, x86.Mmio } {
         if !x86.spaces.acquire(slot) { return 0 }
         x86.Atomic.store(147456 + slot * 1024, 0)
         x86.Atomic.store(147464 + slot * 1024, 0)
+        loop (fd: u64 = 0) {
+            if fd == 4 { break }
+            x86.Atomic.store(152064 + slot * 64 + fd * 16, 0)
+            continue(fd + 1)
+        }
         x86.Atomic.store(record, generation)
         x86.Atomic.store(record + 16, 0)
         x86.Atomic.store(record + 24, 0)

@@ -6,7 +6,7 @@ SECTIONS {
     .text : { *(.text.entry) *(.text .text.*) *(.rodata .rodata.*) } :code
     ASSERT(. <= 0x401000, "User code exceeds one page")
     .data 0x402000 : { QUAD(0x424c4f4f44) *(.data .data.*) } :data
-    .bss (NOLOAD) : { . += 16; *(.bss .bss.*) } :data
+    .bss (NOLOAD) : { user_bss = .; . += 16; *(.bss .bss.*) } :data
     ASSERT(. <= 0x403000, "User data exceeds one page")
     /DISCARD/ : { *(.comment .note.GNU-stack .eh_frame) }
 }

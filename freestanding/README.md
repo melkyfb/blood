@@ -410,3 +410,26 @@ Each inbox has one writer and one reader and holds four messages of
 writes return -11. A short destination returns -90 without consuming
 the message. The producer publishes the tail after copying the bytes.
 The single-byte mailbox remains independent.
+
+### Initial virtual filesystem
+
+The process kernel mounts a read-only memory node at `/rom/id` and a
+shared 512-byte RAM file at `/tmp/log`. Paths are exact byte strings
+without a trailing NUL. Contents survive process exit but not reboot.
+The four descriptors per process (3–6) have independent offsets.
+A kernel lock serializes node access. This fixture has no directory
+traversal, file creation, block device or persistent storage.
+
+| Call | RDI | RSI and RDX | Result |
+| --- | --- | --- | --- |
+| 10 open | ignored | path and length | lowest free descriptor |
+| 11 read | descriptor | destination and capacity | bytes read, zero at EOF |
+| 12 write | descriptor | source and size | bytes written |
+| 13 close | descriptor | unused | zero |
+| 14 rewind | descriptor | unused | zero |
+
+Errors include -2 for missing paths, -9 for invalid descriptors, -14 for
+bad buffers, -24 for a full descriptor table, -28 for insufficient space
+and -30 for read-only writes. Oversized writes leave the file unchanged.
+The program checks independent cursors, EOF, slot reuse and cross-process
+visibility before reporting success.

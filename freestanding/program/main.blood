@@ -22,6 +22,7 @@ pub fn main() -> u8 {
             if Kernel.call(0, 0) != pid { return 58 }
         }
         if Kernel.call(5, 0) >= 255 || Kernel.call(7, 0) != 4202496 { return 59 }
+        if !files(pid) { return 74 }
         if pid == 2 {
             if Kernel.io(6, 1, 0, 1) != 18446744073709551602 { return 60 }
             if Kernel.io(6, 1, 4206591, 2) != 18446744073709551602 { return 61 }
@@ -73,4 +74,28 @@ fn receive() -> u64 needs { Kernel } {
         if message != 0 || i == 1000000 { return message }
         continue(i + 1)
     }
+}
+
+/// The linker initializes the two paths at data offsets 256 and 264.
+fn files(pid: u64) -> bool needs { Kernel } {
+    let buffer: u64 = 4203008
+    if Kernel.io(10, 0, 4202752, 6) != 18446744073709551614 { return false }
+    let rom = Kernel.io(10, 0, 4202752, 7)
+    if rom != 3 || Kernel.io(11, rom, buffer, 16) != 6 { return false }
+    if Kernel.read(buffer) != 66 || Kernel.read(4203013) != 10 { return false }
+    if Kernel.io(11, rom, buffer, 1) != 0 { return false }
+    if Kernel.io(12, rom, buffer, 6) != 18446744073709551586 { return false }
+    let file = Kernel.io(10, 0, 4202760, 8)
+    if file != 4 { return false }
+    if Kernel.io(10, 0, 4202752, 7) != 5 || Kernel.io(10, 0, 4202752, 7) != 6 { return false }
+    if Kernel.io(10, 0, 4202752, 7) != 18446744073709551592 { return false }
+    if pid == 2 {
+        if Kernel.io(12, file, buffer, 513) != 18446744073709551588 { return false }
+        if Kernel.io(12, file, buffer, 6) != 6 || Kernel.call(14, file) != 0 { return false }
+    }
+    Kernel.write(buffer, 0)
+    if Kernel.io(11, file, buffer, 8) != 6 || Kernel.read(buffer) != 66 { return false }
+    if Kernel.call(13, file) != 0 || Kernel.io(11, file, buffer, 1) != 18446744073709551607 { return false }
+    // Leave the ROM descriptor open to verify cleanup on slot reuse.
+    true
 }
