@@ -414,3 +414,10 @@ entry:
   %v = call i64 asm sideeffect "movq %gs:40, $0", "=r,~{memory}"()
   ret i64 %v
 }
+
+declare i64 @bfs_rearm()
+define i64 @bfs_x64_rearm() #0 {
+entry:
+  %v = call i64 @bfs_rearm()
+  ret i64 %v
+}

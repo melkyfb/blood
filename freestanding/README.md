@@ -271,3 +271,14 @@ initial count is a QEMU test setting, without wall-clock calibration.
 Each CPU exchanges two signals between its primary and secondary Blood
 contexts at 0x20000 + 8 * APIC ID. Neither side yields. Completion requires
 three or more local timer ticks and the expected peer return byte on every CPU.
+
+## Task lifetime
+
+The dispatch fixture owns 32 task records at 0x21000. A handle combines
+a generation with a five-bit slot index. The owner creates a ready task,
+starts it, publishes its handle to a CPU and checks the completed result
+before recycling the record. The fixture uses a Blood worker that squares
+its input. Creation is dynamic within a fixed pool. Call init once, before
+distribution. Lifecycle changes require a single owner per record.
+Ring0.rearm recycles a finished local stack only from the primary context
+with IF clear. The stack retains its previous bytes and is kernel-only.

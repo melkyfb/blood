@@ -1,0 +1,70 @@
+namespace x86.tasks
+
+/// A bounded task pool at 0x21000. Each record holds its generation,
+/// lifecycle state, input and result. Mutations require exclusive ownership.
+@overflow(wrap)
+pub fn init() needs { x86.Atomic } {
+    loop (p: u64 = 135168) {
+        if p == 136192 { break }
+        x86.Atomic.store(p, 0)
+        x86.Atomic.store(p + 8, 0)
+        continue(p + 32)
+    }
+}
+
+@overflow(wrap)
+pub fn create(input: u64) -> u64 needs { x86.Atomic } {
+    loop (i: u64 = 0) {
+        if i == 32 { return 0 }
+        let p = 135168 + i * 32
+        if x86.Atomic.load(p + 8) == 0 {
+            let generation = x86.Atomic.load(p) + 1
+            if generation >= 576460752303423488 { continue(i + 1) }
+            x86.Atomic.store(p, generation)
+            x86.Atomic.store(p + 16, input)
+            x86.Atomic.store(p + 24, 0)
+            x86.Atomic.store(p + 8, 1)
+            return (generation << 5) | i
+        }
+        continue(i + 1)
+    }
+}
+
+@overflow(wrap)
+fn lookup(handle: u64, state: u64) -> u64 needs { x86.Atomic } {
+    let p = 135168 + (handle & 31) * 32
+    if handle < 32 || x86.Atomic.load(p) != (handle >> 5) { return 0 }
+    if x86.Atomic.load(p + 8) != state { return 0 }
+    p
+}
+
+@overflow(wrap)
+pub fn start(handle: u64) -> bool needs { x86.Atomic } {
+    let p = lookup(handle, 1)
+    if p == 0 { return false }
+    x86.Atomic.store(p + 8, 2)
+    true
+}
+
+@overflow(wrap)
+pub fn input(handle: u64) -> u64 needs { x86.Atomic } {
+    let p = lookup(handle, 2)
+    if p == 0 { 0 } else { x86.Atomic.load(p + 16) }
+}
+
+@overflow(wrap)
+pub fn finish(handle: u64, output: u64) -> bool needs { x86.Atomic } {
+    let p = lookup(handle, 2)
+    if p == 0 { return false }
+    x86.Atomic.store(p + 24, output)
+    x86.Atomic.store(p + 8, 3)
+    true
+}
+
+@overflow(wrap)
+pub fn destroy(handle: u64, expected: u64) -> bool needs { x86.Atomic } {
+    let p = lookup(handle, 3)
+    if p == 0 || x86.Atomic.load(p + 24) != expected { return false }
+    x86.Atomic.store(p + 8, 0)
+    true
+}

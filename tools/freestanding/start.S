@@ -393,3 +393,20 @@ local_tick:
     cmpq $0, %gs:32
     jne switch_context
     jmp resume_context
+
+# Recycle only a completed peer, from the primary with interrupts disabled.
+.global bfs_rearm
+bfs_rearm:
+    xor %eax, %eax
+    pushfq
+    pop %rcx
+    test $512, %ecx
+    jne 1f
+    cmpq $0, %gs:16
+    jne 1f
+    cmpq $0, %gs:24
+    je 1f
+    movq $0, %gs:8
+    movq $0, %gs:24
+    inc %eax
+1:  ret

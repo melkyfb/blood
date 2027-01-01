@@ -5,6 +5,12 @@ pub fn main() -> u8 {
     provide { x86.Cpu, x86.Ports, x86.Ring0, x86.Atomic, x86.Mmio } {
         if x86.Ring0.role() == 1 {
             let signal = 131072 + x86.apic.id().to_u64() * 8
+            let handle = x86.Atomic.load(signal + 2048)
+            if handle != 0 {
+                let input = x86.tasks.input(handle)
+                if !x86.tasks.finish(handle, input * input) { return 55 }
+                return 76
+            }
             x86.Atomic.store(signal, 1)
             loop {
                 if x86.Atomic.load(signal) == 2 { break }
@@ -23,6 +29,7 @@ pub fn main() -> u8 {
             x86.Atomic.store(22784, 1)
         }
         let signal = 131072 + x86.apic.id().to_u64() * 8
+        x86.Atomic.store(signal + 2048, 0)
         x86.Atomic.store(signal, 0)
         x86.apic.start_clock()
         x86.Ring0.start_preemption()
@@ -38,6 +45,19 @@ pub fn main() -> u8 {
         x86.Ring0.stop_preemption()
         x86.apic.stop_clock()
         if x86.Ring0.result() != 331 || x86.Ring0.local_ticks() < 3 { return 52 }
+        if boot {
+            x86.tasks.init()
+            loop (i: u64 = 1, old: u64 = 0) {
+                if i == 5 { break }
+                let h = x86.tasks.create(i)
+                if h == 0 || x86.tasks.start(old) || !x86.tasks.start(h) { return 56 }
+                if x86.tasks.destroy(h, 0) || x86.Ring0.rearm() != 1 { return 57 }
+                x86.Atomic.store(signal + 2048, h)
+                x86.Ring0.yield_task()
+                if x86.Ring0.result() != 332 || !x86.tasks.destroy(h, i * i) { return 58 }
+                continue(i + 1, h)
+            }
+        }
         if x86.Atomic.fetch_add(22808, 1) >= 64 { return 51 }
         if !boot { return 2 }
         loop {
