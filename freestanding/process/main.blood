@@ -12,8 +12,7 @@ pub fn main() -> u8 {
             x86.Atomic.store(136456, 1)
             return 2
         }
-        if !x86.e820.usable(307200, 8192) { return 49 }
-        if !x86.spaces.init() { return 49 }
+        if !x86.spaces.pool_init() { return 49 }
         if !x86.loader.load() { return 69 }
         x86.processes.init()
         let a = x86.processes.spawn()
@@ -21,10 +20,14 @@ pub fn main() -> u8 {
         if a != 2 || b != 3 || x86.processes.spawn() != 0 { return 51 }
         if x86.processes.reap(a) != 256 { return 52 }
         if !x86.processes.run(a) || !x86.processes.run(b) { return 50 }
-        if x86.processes.reap(a) != a || x86.processes.reap(b) != b { return 53 }
-        let c = x86.processes.spawn()
-        if c == a || x86.processes.run(a) || x86.processes.reap(a) != 256 { return 54 }
-        if !x86.processes.run(c) || x86.processes.reap(c) != c { return 55 }
+        if x86.processes.reap(a) != a { return 53 }
+        let previous = x86.Atomic.load(143632)
+        if x86.processes.reap(b) != b || x86.Atomic.load(143616) != 255 { return 53 }
+        if !x86.spaces.acquire(1) { return 54 }
+        let fresh = x86.processes.spawn()
+        if x86.Atomic.load(143624) != previous || !x86.spaces.discard(1) { return 54 }
+        if fresh == a || x86.processes.run(a) || x86.processes.reap(a) != 256 { return 54 }
+        if !x86.processes.run(fresh) || x86.processes.reap(fresh) != fresh { return 55 }
         if x86.Ring0.read_cr3() != 4096 { return 56 }
         let n = x86.acpi.discover()
         if n == 1 { return 66 }

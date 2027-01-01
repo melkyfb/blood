@@ -45,8 +45,9 @@ bfs_program:
     mov %gs:80, %rax
     mov %rsp, 4(%rax)
     and $1, %edi
-    shl $14, %edi
-    add $0x40000, %edi
+    mov 0x23108(,%rdi,8), %rdi
+    test %rdi, %rdi
+    jz invalid_return
     mov %rdi, %cr3
     mov $0x3b, %ax
     mov %ax, %ds

@@ -376,3 +376,10 @@ qemu-system-x86_64 -accel tcg -m 64M -smp 4 -display none -nodefaults -drive fil
 ```
 
 The CPU halts after the diagnostic bytes. Stop QEMU after reading them.
+
+The process disk allocates roots independently of PID slots. Its boot
+CPU checks the E820 range [0x50000, 0x80000) and maintains a free bitmap
+for eight extents of six pages each. Four pages hold translation tables,
+one holds the stack and one holds private data. Allocation clears the
+extent and reaping releases it after the owner restores CR3. The two-PID
+limit remains. The separate spaces probe still uses fixed roots.

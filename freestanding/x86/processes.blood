@@ -17,13 +17,7 @@ pub fn spawn() -> u64 needs { x86.Atomic, x86.Mmio } {
         if x86.Atomic.load(record + 8) != 0 { continue(slot + 1) }
         let generation = x86.Atomic.load(record) + 1
         if generation >= 9223372036854775808 { continue(slot + 1) }
-        let data = 299008 + slot * 4096
-        x86.loader.data(262144 + slot * 16384, 307200 + slot * 4096)
-        loop (i: u64 = 0) {
-            if i == 4096 { break }
-            x86.Mmio.write64(data + i, 0)
-            continue(i + 8)
-        }
+        if !x86.spaces.acquire(slot) { return 0 }
         x86.Atomic.store(record, generation)
         x86.Atomic.store(record + 16, 0)
         x86.Atomic.store(record + 24, 0)
@@ -56,6 +50,7 @@ pub fn run(pid: u64) -> bool needs { x86.Atomic, x86.Ring0 } {
 pub fn reap(pid: u64) -> u64 needs { x86.Atomic } {
     let record = lookup(pid, 3)
     if record == 0 { return 256 }
+    if !x86.spaces.discard(pid & 1) { return 256 }
     let status = x86.Atomic.load(record + 16)
     x86.Atomic.store(record + 8, 0)
     status

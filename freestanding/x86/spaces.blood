@@ -26,3 +26,53 @@ pub fn init() -> bool needs { x86.Mmio, x86.Ring0 } {
     build(278528, 303104)
     true
 }
+
+/// Bootstrap-owned pool: eight 24 KiB extents in the identity map.
+/// Each extent contains four table pages, a stack and private data.
+@overflow(wrap)
+pub fn pool_init() -> bool needs { x86.Mmio, x86.Atomic } {
+    if !x86.e820.usable(327680, 196608) || !x86.e820.usable(294912, 4096) { return false }
+    x86.Atomic.store(143616, 255)
+    x86.Atomic.store(143624, 0)
+    x86.Atomic.store(143632, 0)
+    true
+}
+
+@overflow(wrap)
+pub fn acquire(slot: u64) -> bool needs { x86.Mmio, x86.Atomic } {
+    if slot >= 2 || x86.Atomic.load(143624 + slot * 8) != 0 { return false }
+    let free = x86.Atomic.load(143616)
+    if free == 0 { return false }
+    let bit = free & (0 - free)
+    let index = loop (i: u64 = 0, mask: u64 = bit) {
+        if mask == 1 { break i }
+        continue(i + 1, mask >> 1)
+    }
+    let root = 327680 + index * 24576
+    x86.Atomic.store(143616, free - bit)
+    loop (p: u64 = root) {
+        if p == root + 24576 { break }
+        x86.Mmio.write64(p, 0)
+        continue(p + 8)
+    }
+    build(root, root + 16384)
+    x86.loader.data(root, root + 20480)
+    x86.Atomic.store(143624 + slot * 8, root)
+    true
+}
+
+@overflow(wrap)
+pub fn discard(slot: u64) -> bool needs { x86.Atomic } {
+    if slot >= 2 { return false }
+    let root = x86.Atomic.load(143624 + slot * 8)
+    if root < 327680 || root >= 524288 { return false }
+    loop (base: u64 = 327680, bit: u64 = 1) {
+        if base > root { return false }
+        if base == root {
+            x86.Atomic.store(143624 + slot * 8, 0)
+            x86.Atomic.store(143616, x86.Atomic.load(143616) | bit)
+            return true
+        }
+        continue(base + 24576, bit << 1)
+    }
+}
