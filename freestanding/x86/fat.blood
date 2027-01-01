@@ -79,3 +79,58 @@ pub fn program() -> bool needs { x86.Ports, x86.Cpu, x86.Mmio } {
         continue(next, offset + 512)
     }
 }
+
+/// Update a verified pair of FAT sectors. FSInfo is advisory. Invalidate
+/// both hints before changing ownership, then publish the updated count.
+@overflow(wrap)
+priv fn change(c: u64, value: u32) -> bool needs { x86.Ports, x86.Cpu, x86.Mmio } {
+    if !x86.ata.read(1, 166400) || x86.Mmio.read32(166400) != 1096897106 || x86.Mmio.read32(166884) != 1631679090 { return false }
+    let free = x86.Mmio.read32(166888)
+    if free <= 128990 && ((free == 0 && value != 0) || (free == 128990 && value == 0)) { return false }
+    if x86.Mmio.read64(166888) != 18446744073709551615 {
+        x86.Mmio.write64(166888, 18446744073709551615)
+        if !x86.ata.write(7, 166400) || !x86.ata.write(1, 166400) { return false }
+    }
+    let off = (c & 127) * 4
+    let old = x86.Mmio.read32(164864 + off)
+    x86.Mmio.write32(164864 + off, (old & 4026531840) | value)
+    let sector = c >> 7
+    if !x86.ata.write(1056 + sector, 164864) { return false }
+    if !x86.ata.write(32 + sector, 164864) {
+        x86.ata.write(1056 + sector, 165376)
+        return false
+    }
+    if free <= 128990 {
+        let count = if value == 0 { free + 1 } else { free - 1 }
+        x86.Mmio.write32(166888, count)
+        // A failed hint refresh leaves the committed FAT authoritative.
+        if x86.ata.write(7, 166400) { x86.ata.write(1, 166400) }
+    }
+    true
+}
+
+/// Reserve one free data cluster. Never treat a failed read as free space.
+@overflow(wrap)
+pub fn allocate() -> u64 needs { x86.Ports, x86.Cpu, x86.Mmio } {
+    loop (c: u64 = 4) {
+        if c >= 128994 { return 0 }
+        if c == 4 || (c & 127) == 0 {
+            let sector = c >> 7
+            if !x86.ata.read(32 + sector, 164864) || !x86.ata.read(1056 + sector, 165376) { return 0 }
+            loop (i: u64 = 0) {
+                if i == 512 { break }
+                if x86.Mmio.read64(164864 + i) != x86.Mmio.read64(165376 + i) { return 0 }
+                continue(i + 8)
+            }
+        }
+        if (x86.Mmio.read32(164864 + (c & 127) * 4) & 268435455) == 0 {
+            if !change(c, 268435455) { return 0 }
+            return c
+        }
+        continue(c + 1)
+    }
+}
+
+pub fn release(c: u64) -> bool needs { x86.Ports, x86.Cpu, x86.Mmio } {
+    c >= 4 && following(c) >= 268435448 && change(c, 0)
+}

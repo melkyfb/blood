@@ -25,6 +25,9 @@ volume "$tmp/fat.img"
 python3 - "$tmp/fat.img" <<'PY'
 import sys
 with open(sys.argv[1], "rb") as f:
+    for sector in (32, 1056):
+        f.seek(sector * 512 + 16)
+        assert f.read(8) == bytes(8)
     f.seek(2080*512+28)
     assert int.from_bytes(f.read(4), "little") == 6
     f.seek(2081*512)

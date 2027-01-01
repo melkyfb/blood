@@ -3,6 +3,10 @@ namespace persist
 pub fn main() -> u8 {
     provide { x86.Ports, x86.Cpu, x86.Mmio } {
         if !x86.fat.mount() { return 49 }
+        let a = x86.fat.allocate()
+        let b = x86.fat.allocate()
+        if a != 4 || b != 5 || !x86.fat.release(a) { return 52 }
+        if x86.fat.allocate() != a || !x86.fat.release(b) || !x86.fat.release(a) || x86.fat.release(a) { return 53 }
         let size = x86.fat.note()
         if size == 6 && x86.Mmio.read64(165888) == 11426315264371 { return 82 }
         if size != 4 || x86.Mmio.read32(165888) != 175596910 { return 50 }
