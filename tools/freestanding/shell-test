@@ -3,4 +3,14 @@
 (cd freestanding/answer; BLOOD_FS_USER=1 "$BLOOD_FS_COMPILER" build --offline --target freestanding-x64 -o "$tmp/answer.elf")
 disk "$tmp/shell.elf" "$tmp/shell.img"
 volume "$tmp/shell-data.img" --program "$tmp/hello.elf" --elf "answer=$tmp/answer.elf"
-timeout 70s keyboard-test "$tmp/shell.img" "$tmp/shell-data.img"
+# Exercise flush latency on a fully allocated image, as after archive extraction.
+cp --sparse=never --reflink=never "$tmp/shell-data.img" "$tmp/full.img"
+timeout 70s keyboard-test "$tmp/shell.img" "$tmp/full.img"
+python3 - "$tmp/full.img" <<'PY'
+import sys
+with open(sys.argv[1], "rb") as disk:
+    disk.seek(2080 * 512 + 28)
+    assert int.from_bytes(disk.read(4), "little") == 6
+    disk.seek(2081 * 512)
+    assert disk.read(6) == b"Hello\n"
+PY

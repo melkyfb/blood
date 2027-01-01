@@ -11,10 +11,11 @@ fn settle() needs { x86.Ports } {
 }
 
 @overflow(wrap)
+// Allow slow host flushes on fully allocated raw disks. Keep a finite poll limit.
 fn ready(data: bool) -> bool needs { x86.Ports, x86.Cpu } {
     loop (i: u64 = 0) {
         let status = x86.Ports.in8(503)
-        if status == 0 || status == 255 || i == 100000 { return false }
+        if status == 0 || status == 255 || i == 5000000 { return false }
         if (status & 128) == 0 {
             if (status & 33) != 0 { return false }
             if ((status & 8) != 0) == data { return true }
