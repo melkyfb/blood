@@ -16,6 +16,7 @@ pub struct FrozenRtNameEntry { pub name: str, pub id: blood.link.UnitId }
 /// that `emit_direct_worker_ctx_from_table` builds from it. Entry rows derive `bind.Pack` for
 /// dependency digests.
 pub struct EmitFrozenTable {
+    pub platform: compiler.ShardPlatform = .Default
     pub target: str
     pub rt_mode: compiler.RtMode = compiler.RtMode.Program
     pub emitter: compiler.UnitEmitterId

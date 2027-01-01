@@ -1,0 +1,4 @@
+Package {
+    name: "x86"
+    ffi: Ffi { symbols: ["bfs_x64_*"] }
+}

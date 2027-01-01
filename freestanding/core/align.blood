@@ -1,0 +1,17 @@
+namespace core.align
+
+/// Zero is not a valid alignment.
+@overflow(wrap)
+pub fn valid(boundary: u64) -> bool {
+    boundary != 0 && (boundary & (boundary - 1)) == 0
+}
+
+/// Invalid boundaries return the input. Check valid before relying on alignment.
+@overflow(wrap)
+pub fn down(address: u64, boundary: u64) -> u64 {
+    if valid(boundary) { address & (0 - boundary) } else { address }
+}
+
+pub fn aligned(address: u64, boundary: u64) -> bool {
+    valid(boundary) && down(address, boundary) == address
+}

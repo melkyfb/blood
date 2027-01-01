@@ -99,7 +99,7 @@ priv fn emit_direct_enqueue_failure_layouts(fs: blood.link.FailureSet, mut need_
 /// target flags so callers can release the frozen table once a wave's context is built.
 priv fn emit_empty_frozen_table(table: EmitFrozenTable) -> EmitFrozenTable {
     EmitFrozenTable {
-        target: table.target.clone(), emitter: table.emitter.clone(),
+        platform: table.platform, target: table.target.clone(), emitter: table.emitter.clone(),
         unchecked_bounds: table.unchecked_bounds, recoverable_handles: table.recoverable_handles, rt_mode: table.rt_mode,
         rt_bindings: [], rt_callees: [], rt_failures: [], rt_by_name: [],
         callees: [], consts: [], nominals: [], labels: [], nominal_labels: [],
@@ -172,7 +172,7 @@ priv fn emit_direct_wave_slim(table: EmitFrozenTable, need_u: Set<blood.link.Uni
         if need_n.contains(nlh) { nominal_labels.push((nlh, nlbl.clone())) }
     }
     EmitFrozenTable {
-        target: table.target.clone(), emitter: table.emitter.clone(),
+        platform: table.platform, target: table.target.clone(), emitter: table.emitter.clone(),
         unchecked_bounds: table.unchecked_bounds, recoverable_handles: table.recoverable_handles, rt_mode: table.rt_mode,
         rt_bindings: table.rt_bindings.clone(), rt_callees: table.rt_callees.clone(),
         rt_failures: table.rt_failures.clone(), rt_by_name: table.rt_by_name.clone(),

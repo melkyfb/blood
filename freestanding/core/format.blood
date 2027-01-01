@@ -1,0 +1,8 @@
+namespace core.format
+
+/// ASCII uppercase hex for the low four bits, without allocating a string.
+@overflow(wrap)
+pub fn hex_digit(value: u8) -> u8 {
+    let digit = value & 15
+    if digit < 10 { digit + 48 } else { digit + 55 }
+}

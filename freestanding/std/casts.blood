@@ -1,0 +1,14 @@
+namespace std
+
+pub fn std.u8.to_u16(x: u8) -> u16 = @intrinsic("cast");
+pub fn std.u8.to_u32(x: u8) -> u32 = @intrinsic("cast");
+pub fn std.u8.to_u64(x: u8) -> u64 = @intrinsic("cast");
+pub fn std.u16.to_u8(x: u16) -> u8 = @intrinsic("cast");
+pub fn std.u16.to_u32(x: u16) -> u32 = @intrinsic("cast");
+pub fn std.u16.to_u64(x: u16) -> u64 = @intrinsic("cast");
+pub fn std.u32.to_u8(x: u32) -> u8 = @intrinsic("cast");
+pub fn std.u32.to_u16(x: u32) -> u16 = @intrinsic("cast");
+pub fn std.u32.to_u64(x: u32) -> u64 = @intrinsic("cast");
+pub fn std.u64.to_u8(x: u64) -> u8 = @intrinsic("cast");
+pub fn std.u64.to_u16(x: u64) -> u16 = @intrinsic("cast");
+pub fn std.u64.to_u32(x: u64) -> u32 = @intrinsic("cast");

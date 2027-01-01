@@ -722,7 +722,10 @@ priv fn parse_verb_operands(kind: CommandVerb, verb: str, split: SplitFlags) -> 
                         if emit_ir { fail CliError.BadOperand { verb: verb.clone(), arg: "--rt-prefix", want: "--rt-prefix names a linked library's hooks; --emit-ir links nothing", refusal: true } }
                         if !blood.drive_core.rt_prefix_ok(rt_prefix) { fail CliError.BadOperand { verb: verb.clone(), arg: rt_prefix.clone(), want: "an --rt-prefix of an ASCII letter then up to 31 letters, digits or '_', not ending in '_'" } }
                     }
-                    if emit_ir {
+                    if freestanding_x64(target) && (dev_mode || has_staticlib || has_cdylib || has_dylib || has_export_rt) {
+                        fail CliError.BadOperand { verb: verb.clone(), arg: target.clone(), want: "freestanding-x64 supports release ELF or --emit ir only", refusal: true }
+                    }
+                    if emit_ir || freestanding_x64(target) {
                         if sanitizer.flag() is Option.Some(sflag) {
                             fail CliError.BadOperand { verb: verb.clone(), arg: sflag.clone(), want: "--emit-ir exports plain bootstrap IR and cannot combine with $sflag", refusal: true }
                         }
@@ -759,7 +762,7 @@ priv fn parse_verb_operands(kind: CommandVerb, verb: str, split: SplitFlags) -> 
                                 verb: verb.clone(), arg: flag, want, refusal: true,
                             }
                         }
-                        if out == "" {
+                        if emit_ir && out == "" {
                             fail CliError.BadOperand { verb: verb.clone(), arg: "--emit-ir", want: CLI_BUILD_EMIT_IR_NEEDS_OUT, refusal: true }
                         }
                     }

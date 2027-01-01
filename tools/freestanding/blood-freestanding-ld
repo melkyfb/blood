@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Target linker for the Blood CLI. The bootstrap driver may supply linked bitcode.
+set -euo pipefail
+export LC_ALL=C
+here=$(cd "$(dirname "$0")" && pwd)
+input=${1:?missing IR directory}
+out=${2:?missing output path}
+script=${3:-${BLOOD_FS_LD_SCRIPT:-"$here/kernel.ld"}}
+cc=${BLOOD_CC:-clang}
+startup="$here/start.S"
+intrinsics="$here/x86_64.ll"
+for tool in llvm-link llvm-dis opt llc "$cc" ld; do
+    command -v "$tool" >/dev/null || { echo "Missing tool: $tool" >&2; exit 1; }
+done
+tmp=$(mktemp -d)
+stage=
+trap 'rm -rf -- "$tmp"; if [[ -n $stage ]]; then rm -f -- "$stage"; fi' EXIT
+if [[ -d $input ]]; then
+    grep -Fxq 'schema: blood.freestanding.ir.v1' "$input/MANIFEST.txt"
+    grep -Fxq 'target: x86_64-unknown-none-elf' "$input/MANIFEST.txt"
+    llvm-link "$input"/*.ll -o "$tmp/linked.bc"
+else
+    cp -- "$input" "$tmp/linked.bc"
+fi
+opt -passes='internalize,globaldce,function(mem2reg),forceattrs,verify' -force-attribute=noredzone \
+    -internalize-public-api-list=blood_entry "$tmp/linked.bc" -o "$tmp/kernel.bc"
+# Check before optimization so a folded-away branch cannot conceal a hosted call.
+llvm-dis "$tmp/kernel.bc" -o "$tmp/live.ll"
+forbidden='^(@|module asm)|[[:space:]](asm|float|double|half|ptr|invoke|callbr|inttoptr|ptrtoint|alloca|load|store|atomicrmw|cmpxchg)\b|<[0-9]+ x |call .*%[^ (]+\('
+if grep -m 1 -E "$forbidden" "$tmp/live.ll" >&2; then
+    echo "Unsupported freestanding dependency or instruction" >&2
+    exit 1
+fi
+# A symbol prefix alone is not an ABI. Match the whole result and parameter
+# list, including zeroext, before allowing any privileged implementation.
+awk '
+NR == FNR {
+    if (/^define /) {
+        sub(/^define /, "")
+        sub(/ #[0-9]+ [{]$/, "")
+        allowed[$0] = 1
+    }
+    next
+}
+/^declare / {
+    sub(/^declare /, "")
+    sub(/ #[0-9]+$/, "")
+    if (!($0 in allowed)) {
+        print "Unsupported freestanding dependency or instruction: " $0 > "/dev/stderr"
+        exit 1
+    }
+}' "$intrinsics" "$tmp/live.ll"
+machine="$tmp/kernel.bc"
+if grep -q '^declare ' "$tmp/live.ll"; then
+    grep -Fxq 'target triple = "x86_64-unknown-none-elf"' "$tmp/live.ll" || {
+        echo "x86 intrinsics require the freestanding target" >&2
+        exit 1
+    }
+    machine="$tmp/machine.bc"
+    llvm-link --only-needed "$tmp/kernel.bc" "$intrinsics" -o "$machine"
+fi
+opt -passes='internalize,globaldce,default<O2>,verify' -internalize-public-api-list=blood_entry \
+    "$machine" -o "$tmp/optimized.bc"
+llc -mtriple=x86_64-unknown-none-elf -mcpu=x86-64 -mattr=-sse,-sse2,-mmx,-x87 \
+    -relocation-model=static -code-model=small -filetype=obj "$tmp/optimized.bc" -o "$tmp/kernel.o"
+flags=(--target=x86_64-unknown-none-elf -ffreestanding -fno-pic -mno-red-zone -mcmodel=small -mgeneral-regs-only)
+"$cc" "${flags[@]}" -c "$startup" -o "$tmp/start.o"
+ld -m elf_x86_64 -static --fatal-warnings --no-undefined -T "$script" -o "$tmp/kernel.elf" "$tmp/start.o" "$tmp/kernel.o"
+# Publish only complete files. Keep the staging file on the destination filesystem.
+publish() {
+    stage=$(mktemp -- "$(dirname -- "$2")/.blood-fs.XXXXXXXX")
+    cp -- "$1" "$stage"
+    chmod 0644 "$stage"
+    mv -fT -- "$stage" "$2"
+    stage=
+}
+if [[ -n ${4:-} ]]; then publish "$tmp/kernel.o" "$4"; fi
+publish "$tmp/kernel.elf" "$out"

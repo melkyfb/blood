@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+as --32 boot32.S -o "$tmp/boot.o"
+ld -m elf_i386 -Ttext 0x100000 -o "$tmp/boot" "$tmp/boot.o"
+src=../../examples/bare-metal/main.blood
+args=()
+if [[ -n ${QEMU_DATA:-} ]]; then
+    args+=(-L "$QEMU_DATA" -bios "$QEMU_BIOS")
+fi
+# The guest halts with interrupts disabled. Only a timeout plus the exact byte passes.
+boot() {
+    ./build "$1" "$tmp/kernel.elf"
+    : > "$tmp/log"
+    status=0
+    timeout 4s qemu-system-x86_64 "${args[@]}" -accel tcg -m 64M -nodefaults \
+        -display none -no-reboot -nic none -kernel "$tmp/boot" \
+        -device loader,file="$tmp/kernel.elf" -debugcon file:"$tmp/log" || status=$?
+    [[ $status == 124 ]]
+    printf %s "$2" | cmp - "$tmp/log"
+    echo "PASS: Blood returned $2 on port 0xe9"
+}
+boot "$src" B
+sed 's/66/67/' "$src" > "$tmp/change.blood"
+boot "$tmp/change.blood" C
+
+boot ../../examples/bare-metal/functions.blood D

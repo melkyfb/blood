@@ -1,0 +1,13 @@
+namespace kernel
+
+priv fn uppercase(letter: u8) -> u8 {
+    letter ^ 32
+}
+
+priv fn marker(letter: u8) -> u8 {
+    if letter == 100 { uppercase(letter) } else { 63 }
+}
+
+pub fn main() -> u8 {
+    marker(100)
+}

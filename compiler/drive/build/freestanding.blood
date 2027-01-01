@@ -1,0 +1,29 @@
+/// Build the typed IR in private scratch space, then invoke the installed target linker.
+namespace blood.drive;
+
+@derive(std.Json)
+priv struct FreestandingReport { route: str, ok: bool, target: str, output: str }
+
+priv fn freestanding_build(inv: CliInvocation, root: str, mut lib: QueryStd, identity: blood.emit.BinaryIdentity, mut prof: blood.drive_core.RunProfile) -> blood.diag.Rendered
+    needs { std.os.Libc, std.sys.Fs, std.sys.Process }
+    fails { blood.drive_core.IoFailed, blood.drive_core.BackingRefused }
+{
+    let .Build { entry, out, target, .. } = inv.cmd else {
+        return cli_usage_refusal("expected a freestanding build", inv.format)
+    }
+    let scratch = blood.drive_core.scratch_work_dir("blood-freestanding")?
+    defer { run_remove_tree_quiet(scratch) }
+    let ir = Command.Build { entry: entry.clone(), out: scratch.clone(), target: target.clone(), emit_ir: true }
+    let request = CliInvocation { cmd: ir, ..inv.clone() }
+    let built = qv2_run_in(request, root, mut lib, identity, mut prof, true)?
+    if built.code != 0 { return built }
+    let cmd = std.sys.argv_command(["blood-freestanding-ld", scratch.clone(), out.clone()])
+    try { let _ = std.sys.Process.run(cmd)? } catch {
+        std.sys.IoError { .. } => return qv2_host_refused(HostRefusal { text: "cannot start blood-freestanding-ld; add tools/freestanding to PATH" }, inv.format, 1)
+        std.sys.Nonzero { output } => return qv2_host_refused(HostRefusal { text: "freestanding link failed: ${output.stderr}" }, inv.format, 1)
+    }
+    match inv.format {
+        .Json => blood.diag.Rendered.json(FreestandingReport { route: "query-v2", ok: true, target: compiler.FREESTANDING_X64, output: out.clone() }, 0u8)
+        .Tty | .Compact => blood.diag.Rendered { text: "ok: built $entry -> $out\n", code: 0u8 }
+    }
+}

@@ -2,7 +2,18 @@
 /// file paths or tool processes, and emission never opens a workspace.
 namespace blood.drive;
 
+priv fn freestanding_x64(target: str) -> bool {
+    target == "freestanding-x64" || target == compiler.FREESTANDING_X64
+}
+
+priv fn freestanding_ir_request(cmd: Command) -> bool {
+    let .Build { target, emit_ir: true, kind: .Executable, .. } = cmd else { return false }
+    freestanding_x64(target)
+}
+
 fn qv2_target_triple(cmd: Command) -> str {
+    // Reuse SysV x64 only for the intermediate query. Never redirect a link or run.
+    if freestanding_ir_request(cmd) { return blood.drive_core.LINUX_X64.triple() }
     match cmd {
         .Build { target, .. } if target != "" => resolve_cli_target(target)
         .Run { target, .. } if target != "" => resolve_cli_target(target)
