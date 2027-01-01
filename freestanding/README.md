@@ -267,3 +267,7 @@ The dispatch fixture masks the legacy PIC and programs each xAPIC with
 a periodic timer on vector 49 and a spurious gate on vector 63. Each CPU
 counts interrupts at GS+40 and acknowledges the local controller. The
 initial count is a QEMU test setting, without wall-clock calibration.
+
+Each CPU exchanges two signals between its primary and secondary Blood
+contexts at 0x20000 + 8 * APIC ID. Neither side yields. Completion requires
+three or more local timer ticks and the expected peer return byte on every CPU.
