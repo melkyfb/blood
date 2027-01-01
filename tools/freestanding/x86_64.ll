@@ -396,3 +396,15 @@ entry:
   call void asm sideeffect "int $$48", "~{memory}"()
   ret void
 }
+
+define void @bfs_x64_start_preemption() #0 {
+entry:
+  call void asm sideeffect "movq $$1, %gs:32; sti", "~{memory}"()
+  ret void
+}
+
+define void @bfs_x64_stop_preemption() #0 {
+entry:
+  call void asm sideeffect "cli; movq $$0, %gs:32", "~{memory}"()
+  ret void
+}

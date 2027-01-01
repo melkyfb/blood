@@ -136,7 +136,13 @@ pic_irq:
     cmpq $32, 8(%rsp)
     jne 1f
     incq pit_ticks(%rip)
-    jmp master_eoi
+    cmpq $0, %gs:32
+    je master_eoi
+    # Acknowledge IRQ0 before changing stacks. Restore the interrupted RAX.
+    mov $0x20, %al
+    outb %al, $0x20
+    pop %rax
+    jmp switch_context
 1:  cmpq $39, 8(%rsp)
     je check_irq7
     jb master_eoi
@@ -363,6 +369,10 @@ resume_context:
 first_dispatch:
     mov %gs:0, %rsp
     cld
+    cmpq $0, %gs:32
+    je 1f
+    sti
+1:
     call blood_entry
     cli
     movzbl %al, %eax

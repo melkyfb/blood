@@ -15,6 +15,8 @@ pub extern service Cpu {
 
 /// Privileged operations. Enabling interrupts requires a working IDT.
 pub extern service Ring0 {
+    fn start_preemption() = "bfs_x64_start_preemption"
+    fn stop_preemption() = "bfs_x64_stop_preemption"
     fn role() -> u64 = "bfs_x64_role"
     fn result() -> u64 = "bfs_x64_result"
     fn yield_task() = "bfs_x64_yield_task"

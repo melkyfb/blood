@@ -19,6 +19,7 @@ export BLOOD_STD_STORE=0
     "$BLOOD_FS_COMPILER" lint
     (cd edu; "$BLOOD_FS_COMPILER" build --offline --target freestanding-x64 -o "$tmp/edu.elf")
     (cd timer; "$BLOOD_FS_COMPILER" build --offline --target freestanding-x64 -o "$tmp/timer.elf")
+    (cd preempt; "$BLOOD_FS_COMPILER" build --offline --target freestanding-x64 -o "$tmp/preempt.elf")
     (cd memory; "$BLOOD_FS_COMPILER" build --offline --target freestanding-x64 -o "$tmp/memory.elf")
     (cd system; "$BLOOD_FS_COMPILER" build --offline --target freestanding-x64 -o "$tmp/system.elf")
     (cd smp; "$BLOOD_FS_COMPILER" build --offline --target freestanding-x64 -o "$tmp/smp.elf")
@@ -75,6 +76,8 @@ boot 0 4 demo
 test -z "$(nm -u "$tmp/timer.elf")"
 disk "$tmp/timer.elf" "$tmp/timer.img"
 boot 233 PIT timer
+disk "$tmp/preempt.elf" "$tmp/preempt.img"
+boot 233 OK preempt
 disk "$tmp/smp.elf" "$tmp/smp.img"
 boot 233 1 smp
 (args+=(-smp 2); boot 233 2 smp)

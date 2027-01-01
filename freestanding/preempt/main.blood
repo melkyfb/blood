@@ -1,0 +1,35 @@
+namespace preempt
+
+/// Neither task yields. The second task must resume after at least two ticks.
+pub fn main() -> u8 {
+    provide { x86.Cpu, x86.Ports, x86.Ring0, x86.Atomic } {
+        if x86.Ring0.role() == 1 {
+            x86.Atomic.store(22816, 1)
+            loop {
+                if x86.Atomic.load(22816) == 2 { break }
+                x86.Cpu.pause()
+            }
+            if x86.Ring0.pit_ticks() < 3 { return 49 }
+            return 75
+        }
+        x86.Ring0.cli()
+        x86.Atomic.store(22816, 0)
+        x86.legacy.remap_masked()
+        x86.legacy.start_timer()
+        x86.Ring0.start_preemption()
+        loop {
+            if x86.Atomic.load(22816) == 1 { break }
+            x86.Cpu.pause()
+        }
+        x86.Atomic.store(22816, 2)
+        loop {
+            if x86.Ring0.result() != 0 { break }
+            x86.Cpu.pause()
+        }
+        x86.Ring0.stop_preemption()
+        x86.legacy.mask_timer()
+        if x86.Ring0.result() != 331 || x86.Ring0.role() != 0 { return 50 }
+        x86.Ports.out8(233, 79)
+        75
+    }
+}

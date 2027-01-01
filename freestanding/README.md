@@ -241,3 +241,14 @@ Vector 48 saves all general-purpose registers and the CPU interrupt frame.
 GS points to per-CPU state and a private second stack within one 4 KiB page.
 This kernel-only ABI reserves GS and excludes floating point, SIMD, user
 mode, migration and separate address spaces.
+
+## PIT preemption
+
+The preempt sample remaps the legacy PIC, starts IRQ0 and opts into
+timer-driven switching on the bootstrap CPU. The handler acknowledges
+the PIC before changing stacks. A newly dispatched task inherits enabled
+interrupts in this mode. stop_preemption disables interrupts before
+clearing the local mode flag. The ordinary PIT sample retains its original
+wake-only behavior. The preemption test exchanges signals between two
+non-yielding Blood tasks and requires at least three ticks to complete.
+Never allow preemption while holding a lock needed by another local task.

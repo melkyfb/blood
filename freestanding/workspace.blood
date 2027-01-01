@@ -1,1 +1,1 @@
-Workspace { members: ["std", "core", "x86", "demo", "edu", "timer", "memory", "system", "smp"] }
+Workspace { members: ["std", "core", "x86", "demo", "edu", "timer", "memory", "system", "smp", "preempt"] }
