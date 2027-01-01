@@ -10,14 +10,14 @@ pub fn attach() -> bool needs { x86.Mmio, x86.Cpu, x86.Ports, x86.Atomic } {
         let p = 164352 + i * 32
         let node = 196608 + i * 40
         let path = 200704 + i * 32
-        let data = 204800 + i * 512
+        let data = 1048576 + i * 4096
         x86.Mmio.write64(node + 8, 0)
         x86.Mmio.write8(path + 20, 0)
         if x86.Mmio.read32(p + 8) != 542398548 || x86.Mmio.read8(p) == 229 { continue(i + 1) }
         let name = x86.Mmio.read64(p)
         if x86.fat.lookup(name) != p { return false }
         let size = x86.fat.read_text(name, data)
-        if size > 512 { return false }
+        if size > 4096 { return false }
         // /disk/NAME.TXT
         x86.Mmio.write64(path, 2314902347012727855)
         x86.Mmio.write64(path + 24, name)
@@ -36,7 +36,7 @@ pub fn attach() -> bool needs { x86.Mmio, x86.Cpu, x86.Ports, x86.Atomic } {
         x86.Mmio.write64(node + 8, end + 4)
         x86.Mmio.write64(node + 16, data)
         x86.Mmio.write64(node + 24, size)
-        x86.Mmio.write64(node + 32, 512)
+        x86.Mmio.write64(node + 32, if name == 2314885531442630478 { 512 } else { 4096 })
         continue(i + 1)
     }
     x86.Atomic.store(195584, 1)
@@ -51,7 +51,7 @@ pub fn flush() -> bool needs { x86.Mmio, x86.Cpu, x86.Ports, x86.Atomic } {
         let path = 200704 + i * 32
         if x86.Mmio.read8(path + 20) != 0 {
             let size = x86.Mmio.read64(196632 + i * 40)
-            if !x86.fat.put(x86.Mmio.read64(path + 24), 204800 + i * 512, size) { return false }
+            if !x86.fat.put(x86.Mmio.read64(path + 24), 1048576 + i * 4096, size) { return false }
         }
         continue(i + 1)
     }

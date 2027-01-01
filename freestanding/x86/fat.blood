@@ -89,9 +89,9 @@ pub fn named_program(name: u64) -> bool needs { x86.Ports, x86.Cpu, x86.Mmio } {
 @overflow(wrap)
 priv fn change(c: u64, value: u32) -> bool needs { x86.Ports, x86.Cpu, x86.Mmio } {
     if !x86.ata.read(1, 166400) || x86.Mmio.read32(166400) != 1096897106 || x86.Mmio.read32(166884) != 1631679090 { return false }
-    let free = x86.Mmio.read32(166888)
+    let free: u32 = if value != 0 && value != 268435455 { 4294967295 } else { x86.Mmio.read32(166888) }
     if free <= 128990 && ((free == 0 && value != 0) || (free == 128990 && value == 0)) { return false }
-    if x86.Mmio.read64(166888) != 18446744073709551615 {
+    if free <= 128990 && x86.Mmio.read64(166888) != 18446744073709551615 {
         x86.Mmio.write64(166888, 18446744073709551615)
         if !x86.ata.write(7, 166400) || !x86.ata.write(1, 166400) { return false }
     }
@@ -159,21 +159,78 @@ pub fn lookup(name: u64) -> u64 needs { x86.Mmio } {
     find(name, 22612, 84)
 }
 
-/// Text files use one sector each. A zero-length file owns no cluster.
+/// Validate exactly ceil(size / 512) clusters, including the terminal link.
+/// A zero buffer performs validation only. Readers reserve a full 4 KiB.
+@overflow(wrap)
+priv fn walk(first: u64, size: u64, buffer: u64) -> bool needs { x86.Ports, x86.Cpu, x86.Mmio } {
+    if size == 0 { return first == 0 }
+    if size > 4096 { return false }
+    loop (c: u64 = first, offset: u64 = 0) {
+        if c < 3 || c >= 128994 { return false }
+        let next = following(c)
+        if buffer != 0 && !x86.ata.read(2078 + c, buffer + offset) { return false }
+        if offset + 512 >= size { return next >= 268435448 }
+        if next < 4 { return false }
+        continue(next, offset + 512)
+    }
+}
+
 @overflow(wrap)
 pub fn read_text(name: u64, buffer: u64) -> u64 needs { x86.Ports, x86.Cpu, x86.Mmio } {
     let p = lookup(name)
-    if p == 0 { return 513 }
+    if p == 0 { return 4097 }
     let size = x86.Mmio.read32(p + 28).to_u64()
-    let c = cluster(p)
-    if size == 0 && c == 0 { return 0 }
-    if size > 512 || following(c) < 268435448 || !x86.ata.read(2078 + c, buffer) { return 513 }
+    if !walk(cluster(p), size, buffer) { return 4097 }
     size
 }
 
 @overflow(wrap)
+priv fn recycle(first: u64) -> bool needs { x86.Ports, x86.Cpu, x86.Mmio } {
+    loop (c: u64 = first, n: u64 = 0) {
+        if c == 0 || c >= 268435448 { return true }
+        if n == 8 || c < 4 { return false }
+        let next = following(c)
+        if next == 0 || !change(c, 0) { return false }
+        continue(next, n + 1)
+    }
+}
+
+/// Build backwards so every published link points to an initialized sector.
+@overflow(wrap)
+priv fn build_chain(buffer: u64, size: u64) -> u64 needs { x86.Ports, x86.Cpu, x86.Mmio } {
+    loop (left: u64 = (size + 511) / 512, head: u64 = 0) {
+        if left == 0 { return head }
+        let c = allocate()
+        if c == 0 {
+            recycle(head)
+            return 0
+        }
+        let offset = (left - 1) * 512
+        loop (i: u64 = 0) {
+            if i == 512 { break }
+            let v: u8 = if offset + i < size { x86.Mmio.read8(buffer + offset + i) } else { 0 }
+            x86.Mmio.write8(166912 + i, v)
+            continue(i + 1)
+        }
+        if !x86.ata.write(2078 + c, 166912) {
+            release(c)
+            recycle(head)
+            return 0
+        }
+        if head != 0 {
+            if following(c) < 268435448 || !change(c, head.to_u32()) {
+                release(c)
+                recycle(head)
+                return 0
+            }
+        }
+        continue(left - 1, c)
+    }
+}
+
+@overflow(wrap)
 pub fn put(name: u64, buffer: u64, size: u64) -> bool needs { x86.Ports, x86.Cpu, x86.Mmio } {
-    if !valid(name) || size == 0 || size > 512 { return false }
+    if !valid(name) || size == 0 || size > 4096 { return false }
     let found = lookup(name)
     let p = loop (slot: u64 = 164352) {
         if found != 0 { break found }
@@ -183,13 +240,15 @@ pub fn put(name: u64, buffer: u64, size: u64) -> bool needs { x86.Ports, x86.Cpu
         continue(slot + 32)
     }
     let old = if found == 0 { 0 } else { cluster(p) }
-    if old != 0 && following(old) < 268435448 { return false }
-    let c = if old == 0 { allocate() } else { old }
-    if c == 0 { return false }
-    if !x86.ata.write(2078 + c, buffer) {
-        if old == 0 { release(c) }
-        return false
+    if found != 0 && !walk(old, x86.Mmio.read32(p + 28).to_u64(), 0) { return false }
+    // Keep the reserved note at its fixed location for the BIOS fixture.
+    if old == 3 {
+        if size > 512 || !x86.ata.write(2081, buffer) { return false }
+        x86.Mmio.write32(p + 28, size.to_u32())
+        return x86.ata.write(2080, 164352)
     }
+    let c = build_chain(buffer, size)
+    if c == 0 { return false }
     if found == 0 {
         x86.Mmio.write64(p, name)
         x86.Mmio.write64(p + 8, 542398548)
@@ -199,7 +258,7 @@ pub fn put(name: u64, buffer: u64, size: u64) -> bool needs { x86.Ports, x86.Cpu
     x86.Mmio.write16(p + 20, (c >> 16).to_u16())
     x86.Mmio.write16(p + 26, c.to_u16())
     x86.Mmio.write32(p + 28, size.to_u32())
-    x86.ata.write(2080, 164352)
+    x86.ata.write(2080, 164352) && recycle(old)
 }
 
 /// Keep NOTE.TXT reserved for the legacy fixture.
@@ -210,11 +269,12 @@ pub fn rename(name: u64, target: u64) -> bool needs { x86.Ports, x86.Cpu, x86.Mm
     x86.ata.write(2080, 164352)
 }
 
+@overflow(wrap)
 pub fn remove(name: u64) -> bool needs { x86.Ports, x86.Cpu, x86.Mmio } {
     let p = lookup(name)
     if p == 0 || name == 2314885531442630478 { return false }
     let c = cluster(p)
-    if c != 0 && (c < 4 || following(c) < 268435448) { return false }
+    if c != 0 && (c < 4 || !walk(c, x86.Mmio.read32(p + 28).to_u64(), 0)) { return false }
     x86.Mmio.write8(p, 229)
-    x86.ata.write(2080, 164352) && (c == 0 || release(c))
+    x86.ata.write(2080, 164352) && recycle(c)
 }

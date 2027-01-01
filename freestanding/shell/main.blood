@@ -333,13 +333,13 @@ pub fn main() -> u8 {
             // cat
             } else if op == 7627107 {
                 let name = if end == n { 2314885531442630478 } else { basename(arg, n) }
-                let size = x86.fat.read_text(name, 165888)
-                if size > 512 {
+                let size = x86.fat.read_text(name, 172032)
+                if size > 4096 {
                     // read error\n
                     text(8246765057466262898)
                     text(684655)
                 } else {
-                    show(165888, size)
+                    show(172032, size)
                 }
             // spawn
             } else if op == 474449277043 {
