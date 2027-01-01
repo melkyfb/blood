@@ -408,3 +408,9 @@ entry:
   call void asm sideeffect "cli; movq $$0, %gs:32", "~{memory}"()
   ret void
 }
+
+define i64 @bfs_x64_local_ticks() #0 {
+entry:
+  %v = call i64 asm sideeffect "movq %gs:40, $0", "=r,~{memory}"()
+  ret i64 %v
+}

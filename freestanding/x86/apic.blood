@@ -67,3 +67,18 @@ pub fn start(count: u64) -> bool needs { x86.Mmio, x86.Ring0, x86.Cpu } {
         continue(i + 1, seen)
     }
 }
+
+/// QEMU periodic timer. Call on each CPU with IF clear after shared setup.
+pub fn start_clock() needs { x86.Mmio } {
+    // Enable this CPU's APIC with a valid spurious gate and mask its LVT first.
+    x86.Mmio.write32(8388848, 319)
+    x86.Mmio.write32(8389408, 65585)
+    x86.Mmio.write32(8389600, 3)
+    x86.Mmio.write32(8389408, 131121)
+    x86.Mmio.write32(8389504, 200000)
+}
+
+pub fn stop_clock() needs { x86.Mmio } {
+    x86.Mmio.write32(8389408, 65585)
+    x86.Mmio.write32(8389504, 0)
+}

@@ -1,0 +1,30 @@
+namespace dispatch
+
+pub fn main() -> u8 {
+    provide { x86.Cpu, x86.Ports, x86.Ring0, x86.Atomic, x86.Mmio } {
+        let boot = (x86.Ring0.apic_base() & 256) != 0
+        let count = if boot { x86.acpi.discover() } else { 0 }
+        if boot {
+            if count == 0 || !x86.apic.init() { return 49 }
+            x86.legacy.remap_masked()
+            x86.Atomic.store(22784, 0)
+            x86.Atomic.store(22808, 0)
+            if !x86.apic.start(count) { return 50 }
+            x86.Atomic.store(22784, 1)
+        }
+        x86.apic.start_clock()
+        loop {
+            if x86.Ring0.local_ticks() >= 3 { break }
+            x86.Ring0.wait_irq()
+        }
+        x86.apic.stop_clock()
+        if x86.Atomic.fetch_add(22808, 1) >= 64 { return 51 }
+        if !boot { return 2 }
+        loop {
+            if x86.Atomic.load(22808) == count { break }
+            x86.Cpu.pause()
+        }
+        x86.Ports.out8(233, 76)
+        84
+    }
+}

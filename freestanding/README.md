@@ -260,3 +260,10 @@ resumes it only after the bootstrap CPU confirms all peers have run. The
 guest emits OK only after every secondary verifies its peer return value.
 The boot test separately checks both stack words, carry flags and selected
 caller-saved and callee-saved registers across two software switches.
+
+## Local APIC clock
+
+The dispatch fixture masks the legacy PIC and programs each xAPIC with
+a periodic timer on vector 49 and a spurious gate on vector 63. Each CPU
+counts interrupts at GS+40 and acknowledges the local controller. The
+initial count is a QEMU test setting, without wall-clock calibration.

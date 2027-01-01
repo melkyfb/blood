@@ -73,18 +73,18 @@ install_segments:
 .section .bss
 .balign 16
 idt:
-    .skip 49 * 16
+    .skip 64 * 16
 
 .section .rodata
 idtr:
-    .word 49 * 16 - 1
+    .word 64 * 16 - 1
     .quad idt
 
 .section .text
 install_idt:
     lea idt(%rip), %rdi
     lea vectors(%rip), %rax
-    mov $49, %ecx
+    mov $64, %ecx
 1:  mov %ax, (%rdi)
     movw $8, 2(%rdi)
     movw $0x8e00, 4(%rdi)       # Present, ring 0 interrupt gate
@@ -105,13 +105,18 @@ install_idt:
 .balign 8
 vectors:
 .set vector, 0
-.rept 49
+.rept 64
     pushq $vector
     jmp exception
     .balign 8
     .set vector, vector+1
 .endr
 exception:
+    cmpq $63, (%rsp)
+    je resume_context
+    cmpq $49, (%rsp)
+    je local_tick
+    ja fatal
     cmpq $48, (%rsp)
     je switch_context
     cmpq $32, (%rsp)
@@ -380,3 +385,11 @@ first_dispatch:
     mov %rax, %gs:24
     int $48
     ud2
+
+# Local timer vector 49. Vector 63 is spurious and never needs an EOI.
+local_tick:
+    incq %gs:40
+    movl $0, 0x8000b0
+    cmpq $0, %gs:32
+    jne switch_context
+    jmp resume_context

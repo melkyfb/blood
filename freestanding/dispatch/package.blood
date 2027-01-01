@@ -1,0 +1,5 @@
+Package {
+    name: "dispatch"
+    entry: "dispatch.main"
+    deps: [Dep { name: "core" }, Dep { name: "x86", allow_ffi: true }]
+}
