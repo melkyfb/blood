@@ -7,10 +7,19 @@ from struct import pack_into
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("output", type=Path)
 parser.add_argument("--program", type=Path)
+parser.add_argument("--elf", metavar="NAME=PATH", action="append", default=[])
 args = parser.parse_args()
-program = args.program.read_bytes() if args.program else b""
-if args.program and not 1 <= len(program) <= 12288:
-    parser.error("expected 1 to 12288 bytes")
+programs = {}
+if args.program:
+    programs["PROGRAM"] = args.program
+for arg in args.elf:
+    name, sep, path = arg.partition("=")
+    if not sep or not name.isascii() or not name.isalnum() or len(name) > 8:
+        parser.error("use one to eight ASCII letters or digits for the ELF base name")
+    name = name.upper()
+    if name in programs or len(programs) >= 15:
+        parser.error("duplicate name or full root directory")
+    programs[name] = Path(path)
 boot = bytearray(512)
 boot[:11] = b"\xeb\x58\x90BLOODFS "
 pack_into("<HBHBHHBHHHII", boot, 11, 512, 1, 32, 2, 0, 0, 248, 0, 63, 255, 0, 131072)
@@ -29,14 +38,21 @@ def entry(offset, name, cluster, length):
 
 note = b"new\n"
 entry(0, b"NOTE    TXT", 3, len(note))
-chain = [4 + i * 2 for i in range((len(program)+511)//512)]
-if chain:
-    entry(32, b"PROGRAM ELF", chain[0], len(program))
-    for current, following in zip(chain, chain[1:] + [0xfffffff]):
+blocks = {}
+for index, (name, path) in enumerate(programs.items(), 1):
+    program = path.read_bytes()
+    if not 1 <= len(program) <= 12288:
+        parser.error("expected 1 to 12288 bytes")
+    start = 4 + 2 * len(blocks)
+    chain = range(start, start + 2 * ((len(program)+511)//512), 2)
+    entry(32 * index, name.ljust(8).encode() + b"ELF", start, len(program))
+    for i, current in enumerate(chain):
+        following = current + 2 if i + 1 < len(chain) else 0xfffffff
         pack_into("<I", fat, current * 4, following)
+        blocks[current] = program[i*512:(i+1)*512]
 info = bytearray(512)
 pack_into("<I", info, 0, 0x41615252)
-pack_into("<III", info, 484, 0x61417272, 131072-2080-2-len(chain), 5 if chain else 4)
+pack_into("<III", info, 484, 0x61417272, 131072-2080-2-len(blocks), 5 if blocks else 4)
 pack_into("<I", info, 508, 0xaa550000)
 with args.output.open("xb") as out:
     out.truncate(131072 * 512)
@@ -44,6 +60,6 @@ with args.output.open("xb") as out:
                          (32, fat), (1056, fat), (2080, root), (2081, note)]:
         out.seek(sector * 512)
         out.write(data)
-    for i, cluster in enumerate(chain):
+    for cluster, block in blocks.items():
         out.seek((2078 + cluster) * 512)
-        out.write(program[i*512:(i+1)*512])
+        out.write(block)

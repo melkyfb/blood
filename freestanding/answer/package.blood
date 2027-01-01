@@ -1,0 +1,5 @@
+Package {
+    name: "answer"
+    entry: "answer.main"
+    ffi: Ffi { symbols: ["user_call", "user_io", "user_read", "user_write"] }
+}

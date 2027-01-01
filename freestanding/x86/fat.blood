@@ -60,10 +60,14 @@ pub fn save(size: u64) -> bool needs { x86.Ports, x86.Cpu, x86.Mmio } {
 
 /// Follow the fragmented PROGRAM.ELF chain into the existing ELF staging
 /// area. Publish its length only after reaching EOC at exactly the file size.
-@overflow(wrap)
 pub fn program() -> bool needs { x86.Ports, x86.Cpu, x86.Mmio } {
+    named_program(2327588404059918928)
+}
+
+@overflow(wrap)
+pub fn named_program(name: u64) -> bool needs { x86.Ports, x86.Cpu, x86.Mmio } {
     x86.Mmio.write64(102392, 0)
-    let p = find(2327588404059918928, 19525, 70)
+    let p = find(name, 19525, 70)
     if p == 0 { return false }
     let size = x86.Mmio.read32(p + 28).to_u64()
     if size < 120 || size > 12288 { return false }

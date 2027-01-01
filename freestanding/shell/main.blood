@@ -60,8 +60,8 @@ fn save(size: u64) -> bool needs { x86.Mmio, x86.Ports, x86.Cpu } {
     x86.fat.save(size + 1)
 }
 
-fn launch() -> u64 needs { x86.Mmio, x86.Ports, x86.Cpu, x86.Atomic, x86.Ring0 } {
-    if !x86.fat.program() || !x86.loader.load() { return 256 }
+fn launch(name: u64) -> u64 needs { x86.Mmio, x86.Ports, x86.Cpu, x86.Atomic, x86.Ring0 } {
+    if !x86.fat.named_program(name) || !x86.loader.load() { return 256 }
     if !x86.diskfs.attach() { return 256 }
     let pid = x86.processes.spawn()
     if pid == 0 {
@@ -93,6 +93,7 @@ pub fn main() -> u8 {
             let n = line()
             let op = x86.Mmio.read64(168448)
             if n == 0 { continue }
+            let running = op == 7239026 || (op & 4294967295) == 544109938
             // halt
             if op == 1953259880 { return 72 }
             // help
@@ -111,22 +112,13 @@ pub fn main() -> u8 {
             } else if n >= 5 && (op & 1099511627775) == 139308065637 {
                 show(168453, n - 5)
             // ls, cat, run, write
-            } else if op == 29548 || op == 7627107 || op == 7239026 || (n > 6 && (op & 281474976710655) == 35620116853367) {
+            } else if op == 29548 || op == 7627107 || running || (n > 6 && (op & 281474976710655) == 35620116853367) {
                 if !x86.fat.mount() {
                     // no disk\n
                     text(750820659375927150)
                 // ls
                 } else if op == 29548 {
-                    if x86.fat.find(2314885531442630478, 22612, 84) != 0 {
-                        // NOTE.TXT\n
-                        text(6077700254844866382)
-                        text(10)
-                    }
-                    if x86.fat.find(2327588404059918928, 19525, 70) != 0 {
-                        // PROGRAM.ELF\n
-                        text(3336394720590910032)
-                        text(172379205)
-                    }
+                    listing()
                 // cat
                 } else if op == 7627107 {
                     let size = x86.fat.note()
@@ -138,8 +130,9 @@ pub fn main() -> u8 {
                         show(165888, size)
                     }
                 // run
-                } else if op == 7239026 {
-                    let code = launch()
+                } else if running {
+                    let name = if n == 3 { 2327588404059918928 } else { basename(4, n) }
+                    let code = launch(name)
                     if code > 255 {
                         // run error\n
                         text(8030606864216388978)
@@ -165,5 +158,36 @@ pub fn main() -> u8 {
                 text(751669508295061109)
             }
         }
+    }
+}
+
+/// Convert a shell argument to an ASCII FAT base name. Reject truncation.
+@overflow(wrap)
+priv fn basename(start: u64, end: u64) -> u64 needs { x86.Mmio } {
+    if start >= end || end - start > 8 { return 0 }
+    loop (i: u64 = 0) {
+        if i == 8 { return x86.Mmio.read64(168520) }
+        let c: u8 = if start + i < end { x86.Mmio.read8(168448 + start + i) } else { 32 }
+        if start + i < end && !(c >= 97 && c <= 122) && !(c >= 65 && c <= 90) && !(c >= 48 && c <= 57) { return 0 }
+        x86.Mmio.write8(168520 + i, if c >= 97 { c - 32 } else { c })
+        continue(i + 1)
+    }
+}
+
+@overflow(wrap)
+priv fn listing() needs { x86.Mmio, x86.Ports } {
+    loop (p: u64 = 164352) {
+        if p == 164864 || x86.Mmio.read8(p) == 0 { break }
+        if x86.Mmio.read8(p) != 229 && x86.Mmio.read8(p + 11) == 32 {
+            loop (i: u64 = 0) {
+                if i == 11 { break }
+                if i == 8 { x86.console.put(46) }
+                let c = x86.Mmio.read8(p + i)
+                if c > 32 && c <= 126 { x86.console.put(c) }
+                continue(i + 1)
+            }
+            x86.console.put(10)
+        }
+        continue(p + 32)
     }
 }

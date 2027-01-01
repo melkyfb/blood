@@ -61,9 +61,10 @@ with tempfile.TemporaryDirectory() as tmp:
         if len(sys.argv) == 3:
             expect(b"help\n> ")
             for line, output in [
-                ("help", b"clear halt"), ("ls", b"NOTE.TXT\nPROGRAM.ELF"),
+                ("help", b"clear halt"), ("ls", b"NOTE.TXT\nPROGRAM.ELF\nANSWER.ELF"),
                 ("cat", b"new"), ("write hello", b"saved"), ("cat", b"hello"),
-                ("run", b"exit 42"), ("run", b"exit 42"), ("cat", b"Hello"), ("bad", b"unknown"),
+                ("run", b"exit 42"), ("run answer", b"exit 17"),
+                ("run absent", b"run error"), ("run program", b"exit 42"), ("cat", b"Hello"), ("bad", b"unknown"),
                 ("clear", b"clear"), ("echo Blood", b"Blood"),
             ]:
                 type_line(line)
