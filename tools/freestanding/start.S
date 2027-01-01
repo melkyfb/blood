@@ -382,7 +382,14 @@ save_context:
     pop %rax
 
 resume_context:
-    add $8, %rsp
+    testb $3, 16(%rsp)
+    jz 1f
+    push %rax
+    mov %gs:88, %rax
+    mov %rax, %cr3
+    pop %rax
+    swapgs
+1:  add $8, %rsp
     iretq
 first_dispatch:
     mov %gs:0, %rsp
@@ -401,6 +408,22 @@ first_dispatch:
 
 # Local timer vector 49. Vector 63 is spurious and never needs an EOI.
 local_tick:
+    testb $3, 16(%rsp)
+    jz kernel_tick
+    # CPL3 used the TSS privilege stack. Recover the CPU-local kernel
+    # base and the boot mapping before touching the APIC window.
+    swapgs
+    push %rax
+    mov %cr3, %rax
+    mov %rax, %gs:88
+    mov $0x1000, %eax
+    mov %rax, %cr3
+    pop %rax
+    incq %gs:96
+    incq %gs:40
+    movl $0, 0x8000b0
+    jmp switch_context
+kernel_tick:
     incq %gs:40
     movl $0, 0x8000b0
     cmpq $0, %gs:32

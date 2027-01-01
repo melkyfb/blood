@@ -32,6 +32,7 @@ pub fn main() -> u8 {
         let n = x86.acpi.discover()
         if n == 1 { return 66 }
         if n < 2 || !x86.apic.init() { return 58 }
+        x86.legacy.remap_masked()
         x86.tasks.init()
         let sender = x86.processes.spawn()
         let receiver = x86.processes.spawn()
@@ -66,8 +67,16 @@ pub fn main() -> u8 {
 fn dispatch(handle: u64) -> bool needs { x86.Atomic, x86.Ring0, x86.Mmio } {
     if !x86.tasks.start(handle) { return false }
     x86.Atomic.store(131072 + x86.apic.id().to_u64() * 8, handle)
-    x86.Ring0.yield_task()
-    x86.Ring0.result() == 258 && x86.Ring0.read_cr3() == 4096
+    x86.apic.start_clock()
+    let ok = loop (switches: u64 = 0) {
+        x86.Ring0.yield_task()
+        if x86.Ring0.read_cr3() != 4096 { break false }
+        if x86.Ring0.result() != 0 { break switches >= 2 && x86.Ring0.result() == 258 }
+        if switches == 1024 { break false }
+        continue(switches + 1)
+    }
+    x86.apic.stop_clock()
+    ok
 }
 
 @overflow(wrap)

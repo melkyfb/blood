@@ -41,7 +41,12 @@ bfs_program:
     rdmsr
     or $1, %eax
     wrmsr
-    mov %rsp, %gs:48
+    movq $0, %gs:96
+    movq $2, %gs:104
+    cmpq $1, %gs:16
+    jne 1f
+    movq $514, %gs:104
+1:  mov %rsp, %gs:48
     mov %gs:80, %rax
     mov %rsp, 4(%rax)
     and $1, %edi
@@ -54,7 +59,7 @@ bfs_program:
     mov %ax, %es
     pushq $0x3b
     pushq $0x402000
-    pushq $2
+    pushq %gs:104
     pushq $0x43
     pushq $0x400000
     .irp reg,eax,ebx,ecx,edx,edi,esi,ebp,r8d,r9d,r10d,r11d,r12d,r13d,r14d,r15d
@@ -68,7 +73,11 @@ process_call:
     swapgs
     mov %rsp, %gs:72
     mov %gs:48, %rsp
-    cmp $1, %rax
+    cmp $4, %rax
+    jne 1f
+    mov %gs:96, %rax
+    jmp process_return
+1:  cmp $1, %rax
     je process_exit
     cmp $2, %rax
     je send_word
@@ -121,7 +130,7 @@ process_return:
     jb invalid_return
     cmpq $0x402000, %gs:72
     ja invalid_return
-    mov $2, %r11d
+    mov %gs:104, %r11
     mov %gs:72, %rsp
     swapgs
     sysretq

@@ -337,7 +337,7 @@ returns the current identifier and call 1 exits. Unknown calls return
 -38. The entry stub changes to the saved kernel stack before any push,
 checks both user return addresses before SYSRET and resets user flags.
 The fixture saves and restores EFER, STAR, LSTAR, FMASK, RSP0 and CR3.
-User interrupts remain disabled. The original INT 0x80 probe is separate.
+Sequential user probes keep interrupts disabled. The original INT 0x80 probe is separate.
 
 The process fixture manages two address spaces. PID bit zero selects a
 slot. Higher bits hold its generation. The bootstrap CPU creates and
@@ -363,8 +363,8 @@ queue entries. Each switches to its local worker stack, installs a distinct
 CR3 and runs the same user ELF. The two processes exchange a request and
 reply. IPC indicates both statuses matched, both tasks were destroyed
 and both workers restored the boot address space. Additional CPUs park.
-These user tasks run to exit with IF clear. Kernel timer preemption is
-tested separately and is not enabled across this user transition.
+Dispatched processes are preemptible. The sequential tests run with IF clear. Kernel timer preemption is
+tested independently.
 
 From the repository root with the fork compiler and linker on PATH:
 
@@ -383,3 +383,13 @@ for eight extents of six pages each. Four pages hold translation tables,
 one holds the stack and one holds private data. Allocation clears the
 extent and reaping releases it after the owner restores CR3. The two-PID
 limit remains. The separate spaces probe still uses fixed roots.
+
+### User preemption
+
+On SMP, both workers enable local APIC timers. A CPL3 tick enters through
+RSP0, restores kernel GS and CR3, acknowledges the controller and switches
+to the local dispatcher. Resumption restores the interrupted process root
+and GS before IRETQ. Call 4 reports user ticks for this execution. Both
+participants require two involuntary switches before IPC and check PID
+continuity. Each dispatcher checks the boot CR3 on every return. There is
+one resident user context per worker and no cross-CPU migration.
