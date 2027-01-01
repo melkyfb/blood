@@ -70,6 +70,11 @@ with tempfile.TemporaryDirectory() as tmp:
                 ("cd ..", b"cd .."), ("ls", b"disk rom"), ("cd rom", b"cd rom"),
                 ("cat id", b"Blood"), ("cd /disk", b"cd /disk"), ("pwd", b"/disk"),
                 ("^", b"pwd\n/disk"), ("history", b"pwd\nhistory"),
+                ("spawn answer", b"pid 8"), ("spawn program", b"pid 3"),
+                ("spawn answer", b"spawn error"), ("ps", b"ANSWER   ready 8\nPROGRAM  ready 3"),
+                ("kill 3", b"killed"), ("spawn program", b"pid 5"),
+                ("kill 3", b"bad pid"), ("kill 5", b"killed"), ("fg 8", b"exit 17"),
+                ("exec program", b"exit 42"), ("ps", b"NAME     STATE PID"),
                 ("clear", b"clear"), ("echo Blood", b"Blood"),
             ]:
                 type_line(line)
@@ -77,7 +82,7 @@ with tempfile.TemporaryDirectory() as tmp:
             assert screen() == [b"> echo Blood", b"Blood", b">"] + [b""] * 22, screen()
             type_line("halt")
             expect(b"halt\nH")
-            print("PASS: Blood shell, FAT32 editing and repeated Ring 3 execution")
+            print("PASS: Blood shell, history, FAT32, ready queue, stale PID and named execution")
         else:
             expect(b">")
             type_line("Ax\bb")

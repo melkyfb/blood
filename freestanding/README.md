@@ -456,7 +456,7 @@ guest checks this layout and the fixture volume ID before use. The
 persist sample rewrites the preallocated NOTE.TXT cluster, flushes
 it and updates the directory size. A second boot verifies the bytes.
 This driver targets these generated images only. It has no journal,
-cluster allocator, long names or general FAT directory mutation.
+long names or FAT subdirectories.
 
 When the BIOS disk has no embedded program, the process fixture reads
 PROGRAM.ELF from the IDE slave instead. The volume builder deliberately
@@ -491,7 +491,7 @@ qemu-system-x86_64 -m 64M -boot c -nic none \
 
 Type `help` for commands. Input is limited to 64 characters including the
 command. Use `echo TEXT` or `clear` to try the console. Use `ls` to list
-the two recognized root entries, `cat` to read NOTE.TXT and `write TEXT`
+the short root entries, `cat` to read NOTE.TXT and `write TEXT`
 to replace it with one line. Reuse the data image to keep edits across
 boots. Use `run` to execute PROGRAM.ELF synchronously in Ring 3. The hello
 fixture returns 42. Only run trusted fixtures since the shell waits for
@@ -524,3 +524,18 @@ In /disk, omit the extension and separate arguments with one space.
 still default to NOTE.TXT. Use `run answer` to launch ANSWER.ELF.
 Pass additional executables to the volume tool with repeated
 `--elf NAME=path.elf` arguments. The shell test installs both samples.
+
+### Foreground process manager
+
+Without an embedded program the BIOS loader can stage a kernel of up to
+49152 bytes. The shell uses the remaining low memory for a VFS cache
+(0x30000 through 0x33fff) and two user RX snapshots at 0x35000 and
+0x36000. A pending process owns its page tables, stack, writable data and
+code snapshot. A later ELF load cannot change its entry page.
+
+From /disk, use `exec answer` for immediate execution or `spawn answer`
+to leave a process ready. `ps` lists the two available slots when occupied.
+Use `fg PID` to run a ready process or `kill PID` to discard it and return
+its frames. The PID includes a generation, so a stale command cannot
+cancel a replacement process. Process execution is synchronous. The shell
+cannot interrupt a running program. Only run trusted programs that exit.

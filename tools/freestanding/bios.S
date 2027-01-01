@@ -161,6 +161,11 @@ paging:
     ljmp $24, $long_mode
 .code64
 long_mode:
+.ifdef BLOOD_LARGE
+    # Standalone kernels may fill the entire 96-sector staging area.
+    # After copying both segments, clear the embedded user length.
+    movq $0, 0x18ff8
+.endif
     mov image+24, %eax
     jmp *%rax
 .org 510

@@ -63,3 +63,21 @@ pub fn reap(pid: u64) -> u64 needs { x86.Atomic } {
     x86.Atomic.store(record + 8, 0)
     status
 }
+
+/// Return the generation-tagged PID of a ready slot on the owning CPU.
+@overflow(wrap)
+pub fn ready(slot: u64) -> u64 needs { x86.Atomic } {
+    if slot >= 2 { return 0 }
+    let record = 143360 + slot * 32
+    if x86.Atomic.load(record + 8) != 1 { return 0 }
+    (x86.Atomic.load(record) << 1) | slot
+}
+
+/// The shell owns its ready queue. Never discard a running address space.
+@overflow(wrap)
+pub fn cancel(pid: u64) -> bool needs { x86.Atomic } {
+    let record = lookup(pid, 1)
+    if record == 0 || !x86.spaces.discard(pid & 1) { return false }
+    x86.Atomic.store(record + 8, 0)
+    true
+}

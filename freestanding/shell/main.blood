@@ -92,12 +92,30 @@ fn save(name: u64, start: u64, size: u64) -> bool needs { x86.Mmio, x86.Ports, x
     x86.fat.put(name, 165888, size + 1)
 }
 
-fn launch(name: u64) -> u64 needs { x86.Mmio, x86.Ports, x86.Cpu, x86.Atomic, x86.Ring0 } {
-    if !x86.fat.named_program(name) || !x86.loader.load() { return 256 }
-    if !x86.diskfs.attach() { return 256 }
+/// Snapshot the validated RX page before another load can replace it.
+/// Each ready process already has private data and a private stack.
+@overflow(wrap)
+priv fn prepare(name: u64) -> u64 needs { x86.Mmio, x86.Ports, x86.Cpu, x86.Atomic } {
+    if !x86.fat.named_program(name) || !x86.loader.load() { return 0 }
     let pid = x86.processes.spawn()
-    if pid == 0 {
-        x86.diskfs.flush()
+    if pid == 0 { return 0 }
+    let slot = pid & 1
+    let code = 217088 + slot * 4096
+    loop (i: u64 = 0) {
+        if i == 4096 { break }
+        x86.Mmio.write64(code + i, x86.Mmio.read64(294912 + i))
+        continue(i + 8)
+    }
+    let root = x86.Atomic.load(143624 + slot * 8)
+    x86.Mmio.write64(root + 12288, code | 5)
+    x86.Mmio.write64(170624 + slot * 8, name)
+    pid
+}
+
+priv fn execute(pid: u64) -> u64 needs { x86.Mmio, x86.Ports, x86.Cpu, x86.Atomic, x86.Ring0 } {
+    if pid == 0 || x86.processes.ready(pid & 1) != pid { return 256 }
+    if !x86.diskfs.attach() {
+        x86.processes.cancel(pid)
         return 256
     }
     let ok = x86.processes.run(pid)
@@ -105,6 +123,48 @@ fn launch(name: u64) -> u64 needs { x86.Mmio, x86.Ports, x86.Cpu, x86.Atomic, x8
     let status = x86.processes.reap(pid)
     if !ok || !saved { return 256 }
     status
+}
+
+@overflow(wrap)
+priv fn number(n: u64) needs { x86.Mmio, x86.Ports } {
+    loop (v: u64 = n, i: u64 = 0) {
+        x86.Mmio.write8(170664 - i, (48 + v % 10).to_u8())
+        if v < 10 {
+            show(170664 - i, i + 1)
+            break
+        }
+        continue(v / 10, i + 1)
+    }
+}
+
+@overflow(wrap)
+priv fn parse_pid(start: u64, end: u64) -> u64 needs { x86.Mmio } {
+    loop (i: u64 = start, value: u64 = 0) {
+        if i >= end { return value }
+        let c = x86.Mmio.read8(168448 + i)
+        if c < 48 || c > 57 || value > 1844674407370955161 { return 0 }
+        if value == 1844674407370955161 && c > 53 { return 0 }
+        continue(i + 1, value * 10 + (c - 48).to_u64())
+    }
+}
+
+@overflow(wrap)
+priv fn processes() needs { x86.Atomic, x86.Mmio, x86.Ports } {
+    // NAME     STATE PID\n
+    text(2314885531442168142)
+    text(5773690950464590624)
+    text(672841)
+    loop (slot: u64 = 0) {
+        if slot == 2 { break }
+        let pid = x86.processes.ready(slot)
+        if pid != 0 {
+            text(x86.Mmio.read64(170624 + slot * 8))
+            // ready
+            text(9140671292469792)
+            number(pid)
+        }
+        continue(slot + 1)
+    }
 }
 
 /// Convert a shell argument to an ASCII FAT base name. Reject truncation.
@@ -193,15 +253,17 @@ pub fn main() -> u8 {
             if op == 1953259880 && end == n { return 72 }
             // help
             if op == 1886152040 {
-                // pwd cd ls cat write put mv rm run history echo clear halt\n
+                // pwd cd ls cat write put mv rm run exec spawn ps fg kill history echo clear halt\n
                 text(7791337732258953072)
                 text(8248096926774534259)
                 text(2338623230952436841)
                 text(8462862304220837485)
-                text(8245937481777160302)
-                text(7142831503144460409)
-                text(7809637717404378476)
-                text(2676)
+                text(8295739801079193710)
+                text(2338335916130001264)
+                text(2336361506723096422)
+                text(2340027304416340328)
+                text(7308325286274687845)
+                text(753346203292299873)
             // clear
             } else if op == 491260308579 {
                 x86.console.clear()
@@ -247,6 +309,18 @@ pub fn main() -> u8 {
             } else if cwd == 2 && op == 7627107 && rest == 25705 {
                 // Blood\n
                 text(11426482580546)
+            // ps
+            } else if op == 29552 {
+                processes()
+            // kill
+            } else if op == 1819044203 {
+                if x86.processes.cancel(parse_pid(arg, n)) {
+                    // killed\n
+                    text(2925136540625259)
+                } else {
+                    // bad pid\n
+                    text(748839368351048034)
+                }
             } else if cwd != 1 {
                 // unknown\n
                 text(751669508295061109)
@@ -267,10 +341,30 @@ pub fn main() -> u8 {
                 } else {
                     show(165888, size)
                 }
-            // run
-            } else if op == 7239026 {
-                let name = if end == n { 2327588404059918928 } else { basename(arg, n) }
-                let code = launch(name)
+            // spawn
+            } else if op == 474449277043 {
+                let pid = prepare(basename(arg, n))
+                if pid == 0 {
+                    // spawn error\n
+                    text(8243030351792926835)
+                    text(175271794)
+                } else {
+                    // pid
+                    text(543451504)
+                    number(pid)
+                }
+            // run, exec, fg
+            } else if launching(op) {
+                // fg
+                let pid = if op == 26470 {
+                    parse_pid(arg, n)
+                // run
+                } else if op == 7239026 && end == n {
+                    prepare(2327588404059918928)
+                } else {
+                    prepare(basename(arg, n))
+                }
+                let code = execute(pid)
                 if code > 255 {
                     // run error\n
                     text(8030606864216388978)
@@ -278,10 +372,7 @@ pub fn main() -> u8 {
                 } else {
                     // exit
                     text(139392022629)
-                    if code >= 100 { x86.console.put((48 + code / 100).to_u8()) }
-                    if code >= 10 { x86.console.put((48 + (code / 10) % 10).to_u8()) }
-                    x86.console.put((48 + code % 10).to_u8())
-                    x86.console.put(10)
+                    number(code)
                 }
             // write, put, mv, rm
             } else if editing(op) {
@@ -316,4 +407,8 @@ pub fn main() -> u8 {
 
 priv fn editing(op: u64) -> bool {
     op == 435744764535 || op == 7632240 || op == 30317 || op == 28018
+}
+
+priv fn launching(op: u64) -> bool {
+    op == 7239026 || op == 1667594341 || op == 26470
 }
