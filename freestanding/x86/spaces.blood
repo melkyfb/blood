@@ -1,0 +1,28 @@
+namespace x86.spaces
+
+/// Two fixed BIOS test roots at 0x40000 and 0x44000. Kernel mappings
+/// remain supervisor-only. The private page at virtual 0x401000 is NX.
+@overflow(wrap)
+fn build(root: u64, data: u64) needs { x86.Mmio } {
+    x86.Mmio.write64(root, (root + 4096) | 7)
+    x86.Mmio.write64(root + 4096, (root + 8192) | 7)
+    x86.Mmio.write64(root + 8192, 131)
+    x86.Mmio.write64(root + 8200, 2097283)
+    x86.Mmio.write64(root + 8208, (root + 12288) | 7)
+    x86.Mmio.write64(root + 12288, 294917)
+    x86.Mmio.write64(root + 12296, data | 9223372036854775815)
+}
+
+@overflow(wrap)
+pub fn init() -> bool needs { x86.Mmio, x86.Ring0 } {
+    if x86.Ring0.read_cr3() != 4096 || (x86.Ring0.efer_low() & 2048) == 0 { return false }
+    if !x86.e820.usable(262144, 45056) { return false }
+    loop (p: u64 = 262144) {
+        if p == 307200 { break }
+        x86.Mmio.write64(p, 0)
+        continue(p + 8)
+    }
+    build(262144, 299008)
+    build(278528, 303104)
+    true
+}

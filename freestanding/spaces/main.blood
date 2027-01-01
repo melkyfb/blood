@@ -1,0 +1,15 @@
+namespace spaces
+
+pub fn main() -> u8 {
+    provide { x86.Mmio, x86.Ring0, x86.Ports } {
+        x86.Ring0.cli()
+        if !x86.spaces.init() { return 49 }
+        if x86.Ring0.swap_private(0, 17) != 0 { return 50 }
+        if x86.Ring0.swap_private(1, 29) != 0 { return 51 }
+        if x86.Ring0.swap_private(0, 23) != 17 { return 52 }
+        if x86.Ring0.swap_private(1, 31) != 29 { return 53 }
+        if x86.Ring0.read_cr3() != 4096 { return 54 }
+        x86.Ports.out8(233, 86)
+        77
+    }
+}

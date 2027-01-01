@@ -289,3 +289,12 @@ one index with fetch_add and waits at a participation barrier. After that,
 idle workers pull more tasks until the queue is empty. The producer checks
 all 32 results after all workers finish. This is batch load balancing for
 up to 32 CPUs. Running tasks stay on their original CPU.
+
+## Address-space fixture
+
+The single-CPU spaces disk reserves BIOS RAM at 0x40000–0x4afff.
+Two CR3 roots share a supervisor identity map and one read-only user
+code page at 0x400000. Virtual 0x401000 maps a different writable NX page
+in each root. The test alternates between both roots and checks that each
+retains its own value. The boot CR3 is restored after each operation.
+These fixed roots are separate from the SMP and heap fixtures.

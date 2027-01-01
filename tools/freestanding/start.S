@@ -410,3 +410,18 @@ bfs_rearm:
     movq $0, %gs:24
     inc %eax
 1:  ret
+
+# Only select the two fixture roots. Restore the caller's CR3 before return.
+.global bfs_private
+bfs_private:
+    mov $-1, %rax
+    cmp $1, %rdi
+    ja 1f
+    shl $14, %edi
+    add $0x40000, %edi
+    mov %cr3, %rcx
+    mov %rdi, %cr3
+    mov 0x401000, %rax
+    mov %rsi, 0x401000
+    mov %rcx, %cr3
+1:  ret

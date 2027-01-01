@@ -421,3 +421,10 @@ entry:
   %v = call i64 @bfs_rearm()
   ret i64 %v
 }
+
+declare i64 @bfs_private(i64, i64)
+define i64 @bfs_x64_swap_private(i64, i64) #0 {
+entry:
+  %v = call i64 @bfs_private(i64 %0, i64 %1)
+  ret i64 %v
+}

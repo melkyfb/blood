@@ -1,0 +1,5 @@
+Package {
+    name: "spaces"
+    entry: "spaces.main"
+    deps: [Dep { name: "core" }, Dep { name: "x86", allow_ffi: true }]
+}
