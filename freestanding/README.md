@@ -252,3 +252,11 @@ clearing the local mode flag. The ordinary PIT sample retains its original
 wake-only behavior. The preemption test exchanges signals between two
 non-yielding Blood tasks and requires at least three ticks to complete.
 Never allow preemption while holding a lock needed by another local task.
+
+The integrated preemption fixture requires the SeaBIOS xAPIC configuration.
+With one, four and eight CPUs the bootstrap tasks exchange signals on IRQ0.
+Every secondary starts a cooperative peer, reports its first dispatch and
+resumes it only after the bootstrap CPU confirms all peers have run. The
+guest emits OK only after every secondary verifies its peer return value.
+The boot test separately checks both stack words, carry flags and selected
+caller-saved and callee-saved registers across two software switches.

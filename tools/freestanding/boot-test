@@ -79,3 +79,50 @@ probe invalid-opcode 'ud2' $'!\x06'
 probe page-fault 'mov 0x400000, %rax' $'!\x0e'
 # An unmapped stack prevents delivery of #UD and then #PF. Only IST1 is valid.
 probe double-fault 'mov $0x500000, %rsp; ud2' $'!\x08'
+
+# Both contexts retain distinct stack words, flags and register values.
+probe context '
+    cmpq $0, %gs:16
+    jne other
+    pushq $123
+    mov $45, %eax
+    mov $67, %r10
+    mov $89, %r15
+    stc
+    int $48
+    jnc broken
+    cmp $45, %eax
+    jne broken
+    cmp $67, %r10
+    jne broken
+    cmp $89, %r15
+    jne broken
+    pop %rax
+    cmp $123, %rax
+    jne broken
+    int $48
+    cmpq $321, %gs:24
+    jne broken
+    mov $75, %al
+    ret
+other:
+    pushq $987
+    mov $54, %eax
+    mov $76, %r10
+    mov $98, %r15
+    clc
+    int $48
+    jc broken
+    cmp $54, %eax
+    jne broken
+    cmp $76, %r10
+    jne broken
+    cmp $98, %r15
+    jne broken
+    pop %rax
+    cmp $987, %rax
+    jne broken
+    mov $65, %al
+    ret
+broken:
+    ud2' K
