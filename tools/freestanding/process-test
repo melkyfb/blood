@@ -18,3 +18,8 @@ printf '.global _start\n_start: xor %%esp, %%esp; xor %%eax, %%eax; syscall; ud2
 ld -T "$here/program.ld" -o "$tmp/bad-stack.elf" "$tmp/bad-stack.o"
 disk --user "$tmp/bad-stack.elf" "$tmp/process.elf" "$tmp/bad-stack.img"
 boot 233 2 bad-stack
+# The second load segment cannot alias the code page.
+cp "$tmp/program.elf" "$tmp/overlap"
+printf '\000\000\100\000' | dd of="$tmp/overlap" bs=1 seek=136 conv=notrunc status=none
+disk --user "$tmp/overlap" "$tmp/process.elf" "$tmp/overlap.img"
+boot 233 E overlap

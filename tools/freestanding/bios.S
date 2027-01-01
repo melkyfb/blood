@@ -1,4 +1,4 @@
-# Test disk layout: boot sector followed by 64 sectors of trusted ELF64.
+# Test disk layout: boot sector followed by 96 sectors of trusted ELF64.
 .code16
 .global _start
 _start:
@@ -59,7 +59,7 @@ fail:
 .balign 8
 packet:
     .byte 16, 0
-    .word 64, 0, 0x1000
+    .word 96, 0, 0x1000
     .quad 1
 gdt:
     .quad 0

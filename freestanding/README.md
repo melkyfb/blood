@@ -316,12 +316,14 @@ security boundary for arbitrary programs.
 
 ## Static user ELF profile
 
-The process disk uses disk --user to put a length at 0x15ff8 and a second
-ELF at 0x16000 in the BIOS staging area. The kernel must fit 24568 bytes
-and the user file must fit 8192 bytes. The Blood loader requires ELF64
-little-endian x86-64 ET_EXEC with a single RX PT_LOAD at file offset 4096,
+The process disk uses disk --user to put a length at 0x18ff8 and a second
+ELF at 0x19000 in the BIOS staging area. The kernel must fit 36856 bytes
+and the user file must fit 12288 bytes. The Blood loader requires ELF64
+little-endian x86-64 ET_EXEC with an RX PT_LOAD at file offset 4096,
 entry and virtual address 0x400000. It clears the rest of the 4 KiB page.
-No dynamic linker, relocations or writable data segments are supported.
+An optional second RW segment at 0x402000 uses file offset 8192. Each
+spawn copies its initialized bytes and clears the remaining page, including
+BSS. The stack and data are NX. No dynamic linking or relocations.
 
 Set BLOOD_FS_USER=1 only for the program build. The linker then selects
 program.ld, the Ring 3 entry stub and a separate user intrinsic allowlist.

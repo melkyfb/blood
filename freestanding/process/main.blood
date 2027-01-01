@@ -12,6 +12,7 @@ pub fn main() -> u8 {
             x86.Atomic.store(136456, 1)
             return 2
         }
+        if !x86.e820.usable(307200, 8192) { return 49 }
         if !x86.spaces.init() { return 49 }
         if !x86.loader.load() { return 69 }
         x86.processes.init()
