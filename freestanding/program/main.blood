@@ -1,6 +1,9 @@
 namespace program
 
 pub extern service Kernel {
+    fn io(number: u64, argument: u64, buffer: u64, length: u64) -> u64 = "user_io"
+    fn read(address: u64) -> u8 = "user_read"
+    fn write(address: u64, value: u8) = "user_write"
     fn call(number: u64, argument: u64) -> u64 = "user_call"
 }
 
@@ -17,7 +20,15 @@ pub fn main() -> u8 {
             }
             if Kernel.call(0, 0) != pid { return 58 }
         }
+        if Kernel.call(5, 0) >= 255 || Kernel.call(7, 0) != 4202496 { return 59 }
         if pid == 2 {
+            if Kernel.io(6, 1, 0, 1) != 18446744073709551602 { return 60 }
+            if Kernel.io(6, 1, 4206591, 2) != 18446744073709551602 { return 61 }
+            if Kernel.io(6, 1, 4202496, 18446744073709551615) != 18446744073709551602 { return 62 }
+            Kernel.write(4202528, 85)
+            Kernel.write(4202529, 83)
+            Kernel.write(4202530, 82)
+            if Kernel.io(6, 1, 4202528, 3) != 3 { return 63 }
             if Kernel.call(2, 77) != 0 { return 52 }
             if Kernel.call(2, 78) != 18446744073709551605 { return 53 }
         } else if pid == 3 {

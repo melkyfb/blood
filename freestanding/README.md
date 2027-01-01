@@ -357,11 +357,11 @@ this ABI.
 
 ### SMP process test
 
-With one CPU the disk emits B after sequential IPC and PID reuse checks.
+With one CPU the disk emits USRB after sequential IPC and PID reuse checks.
 With 2, 4 or 8 CPUs the bootstrap CPU and one secondary claim distinct
 queue entries. Each switches to its local worker stack, installs a distinct
 CR3 and runs the same user ELF. The two processes exchange a request and
-reply. IPC indicates both statuses matched, both tasks were destroyed
+reply. USRIPC indicates both statuses matched, both tasks were destroyed
 and both workers restored the boot address space. Additional CPUs park.
 Dispatched processes are preemptible. The sequential tests run with IF clear. Kernel timer preemption is
 tested independently.
@@ -393,3 +393,11 @@ and GS before IRETQ. Call 4 reports user ticks for this execution. Both
 participants require two involuntary switches before IPC and check PID
 continuity. Each dispatcher checks the boot CR3 on every return. There is
 one resident user context per worker and no cross-CPU migration.
+
+The extended ABI uses RAX for the call number, RDI for the argument, RSI
+for a buffer address and RDX for byte length. Call 5 returns the local
+xAPIC ID, 6 writes descriptor 1 to the QEMU debug console and 7 returns
+the data base. Buffer operations require a present user-writable page
+and a range contained in [0x402000, 0x403000). Invalid ranges return -14.
+The user fixture checks null, cross-page and oversized requests before
+writing USR. Never put sensitive data on this diagnostic console.

@@ -19,6 +19,10 @@ bfs_program:
     mov %gs:80, %rax
     pushq 4(%rax)
     mov %rdi, %gs:56
+    mov $1, %eax
+    cpuid
+    shr $24, %ebx
+    mov %rbx, %gs:112
     # Preserve the CPU's previous EFER, STAR, LSTAR and FMASK.
     .irp msr,0xc0000080,0xc0000081,0xc0000082,0xc0000084
         mov $\msr, %ecx
@@ -73,6 +77,12 @@ process_call:
     swapgs
     mov %rsp, %gs:72
     mov %gs:48, %rsp
+    cmp $5, %rax
+    je current_cpu
+    cmp $6, %rax
+    je debug_write
+    cmp $7, %rax
+    je data_base
     cmp $4, %rax
     jne 1f
     mov %gs:96, %rax
@@ -118,6 +128,53 @@ invalid_word:
     jmp process_return
 missing_peer:
     mov $-3, %rax
+    jmp process_return
+current_cpu:
+    mov %gs:112, %rax
+    jmp process_return
+data_base:
+    mov %cr3, %rax
+    testb $1, 12304(%rax)
+    jz bad_buffer
+    mov $0x402000, %eax
+    jmp process_return
+
+# Require a present, user-writable data page. Subtract before comparing
+# length so a wrapping user range can never pass.
+check_buffer:
+    mov %cr3, %r11
+    mov 12304(%r11), %r11
+    and $7, %r11d
+    cmp $7, %r11d
+    jne 1f
+    cmp $0x402000, %rsi
+    jb 1f
+    cmp $0x403000, %rsi
+    jae 1f
+    mov $0x403000, %r11d
+    sub %rsi, %r11
+    cmp %rdx, %r11
+    jb 1f
+    clc
+    ret
+1:  stc
+    ret
+bad_buffer:
+    mov $-14, %rax
+    jmp process_return
+debug_write:
+    cmp $1, %rdi
+    jne invalid_word
+    call check_buffer
+    jc bad_buffer
+    xor %r11d, %r11d
+1:  cmp %rdx, %r11
+    je 2f
+    mov (%rsi,%r11), %al
+    outb %al, $0xe9
+    inc %r11
+    jmp 1b
+2:  mov %rdx, %rax
     jmp process_return
 unknown_call:
     mov $-38, %rax

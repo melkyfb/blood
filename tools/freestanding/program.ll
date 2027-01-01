@@ -9,3 +9,23 @@ entry:
   ret i64 %v
 }
 attributes #0 = { alwaysinline nounwind noredzone }
+
+define i64 @user_io(i64, i64, i64, i64) #0 {
+entry:
+  %v = call i64 asm sideeffect "syscall", "={ax},{ax},{di},{si},{dx},~{cx},~{r11},~{memory},~{flags}"(i64 %0, i64 %1, i64 %2, i64 %3)
+  ret i64 %v
+}
+
+define zeroext i8 @user_read(i64) #0 {
+entry:
+  %p = inttoptr i64 %0 to ptr
+  %v = load volatile i8, ptr %p, align 1
+  ret i8 %v
+}
+
+define void @user_write(i64, i8 zeroext) #0 {
+entry:
+  %p = inttoptr i64 %0 to ptr
+  store volatile i8 %1, ptr %p, align 1
+  ret void
+}
