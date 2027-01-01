@@ -4,6 +4,6 @@ _start:
     call blood_entry
     movzbl %al, %edi
     mov $1, %eax
-    int $0x80
+    syscall
     ud2
 .section .note.GNU-stack,"",@progbits

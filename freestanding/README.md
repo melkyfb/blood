@@ -328,3 +328,11 @@ program.ld, the Ring 3 entry stub and a separate user intrinsic allowlist.
 The process kernel returns the Blood program's exit status through port
 0xe9. The disk builder accepts trusted test programs only. ELF validation
 does not make arbitrary machine code safe to run.
+
+The user program calls SYSCALL with the number in RAX and one argument in
+RDI. The result is in RAX. RCX, R11 and flags are clobbered. Call 0
+returns the current identifier and call 1 exits. Unknown calls return
+-38. The entry stub changes to the saved kernel stack before any push,
+checks both user return addresses before SYSRET and resets user flags.
+The fixture saves and restores EFER, STAR, LSTAR, FMASK, RSP0 and CR3.
+User interrupts remain disabled. The original INT 0x80 probe is separate.

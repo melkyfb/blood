@@ -1,4 +1,13 @@
 namespace program
 
-/// This function runs on the private Ring 3 stack.
-pub fn main() -> u8 { 66 }
+pub extern service Kernel {
+    fn call(number: u64, argument: u64) -> u64 = "user_call"
+}
+
+pub fn main() -> u8 {
+    provide { Kernel } {
+        if Kernel.call(99, 0) != 18446744073709551578 { return 49 }
+        if Kernel.call(0, 0) != 0 { return 50 }
+        66
+    }
+}

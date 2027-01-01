@@ -1,1 +1,5 @@
-Package { name: "program", entry: "program.main" }
+Package {
+    name: "program"
+    entry: "program.main"
+    ffi: Ffi { symbols: ["user_call"] }
+}

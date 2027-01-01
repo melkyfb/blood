@@ -108,7 +108,7 @@ boot 233 2 system 4M
 # Build an isolated startup probe. Fetching a RET byte from the mapped
 # heap must fault with P=1, I/D=1. A missing mapping is not a pass.
 mkdir "$tmp/nx-tool"
-cp "$here"/{blood-freestanding-ld,kernel.ld,x86_64.ll,user.S} "$tmp/nx-tool/"
+cp "$here"/{blood-freestanding-ld,kernel.ld,x86_64.ll,user.S,process.S} "$tmp/nx-tool/"
 sed '/^    call blood_entry$/a\
     movb $0xc3, 0x600010\
     mov $0x600010, %rax\

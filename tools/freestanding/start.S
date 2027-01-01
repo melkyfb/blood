@@ -33,6 +33,8 @@ task_descriptor:
     .quad 0
     .quad 0x00affb000000ffff  # User code, selector 0x2b
     .quad 0x00cff3000000ffff  # User data, selector 0x33
+    .quad 0x00cff3000000ffff  # SYSRET SS, selector 0x3b
+    .quad 0x00affb000000ffff  # SYSRET CS, selector 0x43
 gdtr:
     .word gdtr-gdt-1
     .quad gdt
@@ -259,14 +261,18 @@ ap_long:
     lea ap_slots(%rip), %rdi
     add %rcx, %rdi
     lea 12288(%rdi), %rsp
-    # Per-CPU GDT at +0, GDTR at +40, TSS at +64, IST1 below +4096.
+    # Per-CPU GDT at +0, GDTR at +192, TSS at +80, IST1 below +4096.
     lea gdt(%rip), %rsi
     mov $3, %ecx
     mov %rdi, %rbp
     rep movsq
-    movw $39, 40(%rbp)
-    mov %rbp, 42(%rbp)
-    lea 64(%rbp), %rax
+    add $16, %rdi
+    add $16, %rsi
+    mov $4, %ecx
+    rep movsq
+    movw $71, 192(%rbp)
+    mov %rbp, 194(%rbp)
+    lea 80(%rbp), %rax
     mov %rsp, 4(%rax)
     lea 4096(%rbp), %rdx
     mov %rdx, 36(%rax)
@@ -279,7 +285,7 @@ ap_long:
     mov %ah, 31(%rbp)
     shr $16, %rax
     mov %eax, 32(%rbp)
-    lgdt 40(%rbp)
+    lgdt 192(%rbp)
     mov $24, %ax
     ltr %ax
     lidt idtr(%rip)
@@ -320,6 +326,11 @@ install_context:
     add %rdi, %rax
     lea 4096(%rax), %rdx
     mov %rdx, (%rax)
+    lea tss(%rip), %rdx
+    test %rdi, %rdi
+    jz 1f
+    lea 80(%rbp), %rdx
+1:  mov %rdx, 80(%rax)
     xor %edx, %edx
     mov $0xc0000101, %ecx
     wrmsr
@@ -430,3 +441,4 @@ bfs_private:
 
 # The compiler assembles the Ring 3 fixture with the preprocessed startup.
 #include "user.S"
+#include "process.S"

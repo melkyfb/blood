@@ -10,3 +10,8 @@ cp "$tmp/program.elf" "$tmp/rwx"
 printf '\007' | dd of="$tmp/rwx" bs=1 seek=68 conv=notrunc status=none
 disk --user "$tmp/rwx" "$tmp/process.elf" "$tmp/rwx.img"
 boot 233 E rwx
+# An invalid user stack must terminate the fixture before SYSRET.
+printf '.global _start\n_start: xor %%esp, %%esp; xor %%eax, %%eax; syscall; ud2\n' | as --64 -o "$tmp/bad-stack.o"
+ld -T "$here/program.ld" -o "$tmp/bad-stack.elf" "$tmp/bad-stack.o"
+disk --user "$tmp/bad-stack.elf" "$tmp/process.elf" "$tmp/bad-stack.img"
+boot 233 2 bad-stack
