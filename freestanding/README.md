@@ -282,3 +282,10 @@ its input. Creation is dynamic within a fixed pool. Call init once, before
 distribution. Lifecycle changes require a single owner per record.
 Ring0.rearm recycles a finished local stack only from the primary context
 with IF clear. The stack retains its previous bytes and is kernel-only.
+
+The dispatch fixture also fills a shared 32-entry FIFO. A single producer
+publishes a complete batch and verifies pool exhaustion. Each CPU claims
+one index with fetch_add and waits at a participation barrier. After that,
+idle workers pull more tasks until the queue is empty. The producer checks
+all 32 results after all workers finish. This is batch load balancing for
+up to 32 CPUs. Running tasks stay on their original CPU.

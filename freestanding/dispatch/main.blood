@@ -21,8 +21,10 @@ pub fn main() -> u8 {
         let boot = (x86.Ring0.apic_base() & 256) != 0
         let count = if boot { x86.acpi.discover() } else { 0 }
         if boot {
-            if count == 0 || !x86.apic.init() { return 49 }
+            if count == 0 || count > 32 || !x86.apic.init() { return 49 }
             x86.legacy.remap_masked()
+            x86.Atomic.store(136456, 0)
+            x86.Atomic.store(136464, 0)
             x86.Atomic.store(22784, 0)
             x86.Atomic.store(22808, 0)
             if !x86.apic.start(count) { return 50 }
@@ -58,11 +60,48 @@ pub fn main() -> u8 {
                 continue(i + 1, h)
             }
         }
+        if boot {
+            x86.Atomic.store(136448, 0)
+            loop (i: u64 = 0) {
+                if i == 32 { break }
+                if !x86.tasks.publish(i, x86.tasks.create(i + 1)) { return 59 }
+                continue(i + 1)
+            }
+            if x86.tasks.create(33) != 0 { return 60 }
+            x86.Atomic.store(136456, count)
+        }
+        loop {
+            if x86.Atomic.load(136456) != 0 { break }
+            x86.Cpu.pause()
+        }
+        // The first claim is a barrier so every CPU participates.
+        loop (first: bool = true) {
+            let handle = x86.tasks.claim()
+            if handle == 0 { break }
+            if first {
+                if x86.Atomic.fetch_add(136464, 1) >= 32 { return 61 }
+                loop {
+                    if x86.Atomic.load(136464) == x86.Atomic.load(136456) { break }
+                    x86.Cpu.pause()
+                }
+            }
+            if !x86.tasks.start(handle) || x86.Ring0.rearm() != 1 { return 62 }
+            x86.Atomic.store(signal + 2048, handle)
+            x86.Ring0.yield_task()
+            if x86.Ring0.result() != 332 { return 63 }
+            continue(false)
+        }
         if x86.Atomic.fetch_add(22808, 1) >= 64 { return 51 }
         if !boot { return 2 }
         loop {
             if x86.Atomic.load(22808) == count { break }
             x86.Cpu.pause()
+        }
+        loop (i: u64 = 0) {
+            if i == 32 { break }
+            let handle = x86.Atomic.load(136192 + i * 8)
+            if !x86.tasks.destroy(handle, (i + 1) * (i + 1)) { return 64 }
+            continue(i + 1)
         }
         x86.Ports.out8(233, 76)
         84

@@ -68,3 +68,19 @@ pub fn destroy(handle: u64, expected: u64) -> bool needs { x86.Atomic } {
     x86.Atomic.store(p + 8, 0)
     true
 }
+
+/// Single producer publishes one batch before any consumers run.
+@overflow(wrap)
+pub fn publish(index: u64, handle: u64) -> bool needs { x86.Atomic } {
+    if index >= 32 || lookup(handle, 1) == 0 { return false }
+    x86.Atomic.store(136192 + index * 8, handle)
+    true
+}
+
+/// Consumers claim distinct indices. A zero handle marks the end.
+@overflow(wrap)
+pub fn claim() -> u64 needs { x86.Atomic } {
+    let index = x86.Atomic.fetch_add(136448, 1)
+    if index >= 32 { return 0 }
+    x86.Atomic.load(136192 + index * 8)
+}
