@@ -1,0 +1,5 @@
+(cd freestanding/shell; "$BLOOD_FS_COMPILER" build --offline --target freestanding-x64 -o "$tmp/shell.elf")
+(cd freestanding/hello; BLOOD_FS_USER=1 "$BLOOD_FS_COMPILER" build --offline --target freestanding-x64 -o "$tmp/hello.elf")
+disk "$tmp/shell.elf" "$tmp/shell.img"
+volume "$tmp/shell-data.img" --program "$tmp/hello.elf"
+timeout 40s keyboard-test "$tmp/shell.img" "$tmp/shell-data.img"

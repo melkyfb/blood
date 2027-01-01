@@ -52,15 +52,32 @@ with tempfile.TemporaryDirectory() as tmp:
         args += ["-L", os.environ["QEMU_DATA"], "-bios", str(bios)]
         vga += ",romfile=" + str(bios.with_name("vgabios-stdvga.bin"))
     args += ["-device", vga]
+    if len(sys.argv) == 3:
+        args += ["-drive", f"file={sys.argv[2]},format=raw,if=ide,index=1"]
     vm = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     try:
         assert "QMP" in json.loads(vm.stdout.readline())
         command("qmp_capabilities")
-        expect(b">")
-        type_line("Ax\bb")
-        expect(b"\nK")
-        assert screen()[0] == b">Ab", screen()
-        print("PASS: VGA text and PS/2 shift, backspace and enter")
+        if len(sys.argv) == 3:
+            expect(b"help\n> ")
+            for line, output in [
+                ("help", b"clear halt"), ("ls", b"NOTE.TXT\nPROGRAM.ELF"),
+                ("cat", b"new"), ("write hello", b"saved"), ("cat", b"hello"),
+                ("run", b"exit 42"), ("run", b"exit 42"), ("bad", b"unknown"),
+                ("clear", b"clear"), ("echo Blood", b"Blood"),
+            ]:
+                type_line(line)
+                expect(output + b"\n> ")
+            assert screen() == [b"> echo Blood", b"Blood", b">"] + [b""] * 22, screen()
+            type_line("halt")
+            expect(b"halt\nH")
+            print("PASS: Blood shell, FAT32 editing and repeated Ring 3 execution")
+        else:
+            expect(b">")
+            type_line("Ax\bb")
+            expect(b"\nK")
+            assert screen()[0] == b">Ab", screen()
+            print("PASS: VGA text and PS/2 shift, backspace and enter")
     finally:
         vm.terminate()
         vm.wait(timeout=5)

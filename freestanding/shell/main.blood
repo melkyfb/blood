@@ -1,0 +1,161 @@
+namespace shell
+
+/// Emit up to eight little-endian ASCII bytes without a hosted string runtime.
+@overflow(wrap)
+fn text(word: u64) needs { x86.Mmio, x86.Ports } {
+    loop (v: u64 = word) {
+        if v == 0 { break }
+        x86.console.put(v.to_u8())
+        continue(v >> 8)
+    }
+}
+
+/// Keep the command on one VGA row. Zero-pad the first word for exact matches.
+@overflow(wrap)
+fn line() -> u64 needs { x86.Mmio, x86.Ports, x86.Cpu } {
+    x86.Mmio.write64(168448, 0)
+    loop (n: u64 = 0) {
+        let c = x86.console.key()
+        if c == 10 {
+            x86.console.put(c)
+            break n
+        }
+        if c == 8 && n > 0 {
+            x86.Mmio.write8(168448 + n - 1, 0)
+            x86.console.put(c)
+            continue(n - 1)
+        }
+        if c >= 32 && c <= 126 && n < 64 {
+            x86.Mmio.write8(168448 + n, c)
+            x86.console.put(c)
+            continue(n + 1)
+        }
+        continue(n)
+    }
+}
+
+@overflow(wrap)
+fn show(start: u64, size: u64) needs { x86.Mmio, x86.Ports } {
+    loop (i: u64 = 0) {
+        if i == size { break }
+        let c = x86.Mmio.read8(start + i)
+        if c == 10 || (c >= 32 && c <= 126) { x86.console.put(c) }
+        continue(i + 1)
+    }
+    if size == 0 || x86.Mmio.read8(start + size - 1) != 10 { x86.console.put(10) }
+}
+
+@overflow(wrap)
+fn save(size: u64) -> bool needs { x86.Mmio, x86.Ports, x86.Cpu } {
+    loop (i: u64 = 0) {
+        if i == 512 { break }
+        if i < size {
+            x86.Mmio.write8(165888 + i, x86.Mmio.read8(168454 + i))
+        } else {
+            x86.Mmio.write8(165888 + i, 0)
+        }
+        continue(i + 1)
+    }
+    x86.Mmio.write8(165888 + size, 10)
+    x86.fat.save(size + 1)
+}
+
+fn launch() -> u64 needs { x86.Mmio, x86.Ports, x86.Cpu, x86.Atomic, x86.Ring0 } {
+    if !x86.fat.program() || !x86.loader.load() { return 256 }
+    let pid = x86.processes.spawn()
+    if pid == 0 || !x86.processes.run(pid) { return 256 }
+    x86.processes.reap(pid)
+}
+
+@overflow(wrap)
+pub fn main() -> u8 {
+    provide { x86.Mmio, x86.Ring0, x86.Ports, x86.Atomic, x86.Cpu } {
+        x86.Ring0.cli()
+        if !x86.spaces.pool_init() { return 49 }
+        x86.processes.init()
+        x86.console.clear()
+        x86.Mmio.write8(167944, 0)
+        // Blood shell - type help\n
+        text(7526395018004622402)
+        text(8751655354077310053)
+        text(752220320565323120)
+        loop {
+            // >
+            text(8254)
+            let n = line()
+            let op = x86.Mmio.read64(168448)
+            if n == 0 { continue }
+            // halt
+            if op == 1953259880 { return 72 }
+            // help
+            if op == 1886152040 {
+                // ls cat write TEXT run echo TEXT clear halt\n
+                text(8583988851391886188)
+                text(6360582546848508274)
+                text(7162166441191546964)
+                text(2329583962044788584)
+                text(7018895694889315427)
+                text(685164)
+            // clear
+            } else if op == 491260308579 {
+                x86.console.clear()
+            // echo
+            } else if n >= 5 && (op & 1099511627775) == 139308065637 {
+                show(168453, n - 5)
+            // ls, cat, run, write
+            } else if op == 29548 || op == 7627107 || op == 7239026 || (n > 6 && (op & 281474976710655) == 35620116853367) {
+                if !x86.fat.mount() {
+                    // no disk\n
+                    text(750820659375927150)
+                // ls
+                } else if op == 29548 {
+                    if x86.fat.find(2314885531442630478, 22612, 84) != 0 {
+                        // NOTE.TXT\n
+                        text(6077700254844866382)
+                        text(10)
+                    }
+                    if x86.fat.find(2327588404059918928, 19525, 70) != 0 {
+                        // PROGRAM.ELF\n
+                        text(3336394720590910032)
+                        text(172379205)
+                    }
+                // cat
+                } else if op == 7627107 {
+                    let size = x86.fat.note()
+                    if size == 0 {
+                        // read error\n
+                        text(8246765057466262898)
+                        text(684655)
+                    } else {
+                        show(165888, size)
+                    }
+                // run
+                } else if op == 7239026 {
+                    let code = launch()
+                    if code > 255 {
+                        // run error\n
+                        text(8030606864216388978)
+                        text(2674)
+                    } else {
+                        // exit
+                        text(139392022629)
+                        if code >= 100 { x86.console.put((48 + code / 100).to_u8()) }
+                        if code >= 10 { x86.console.put((48 + (code / 10) % 10).to_u8()) }
+                        x86.console.put((48 + code % 10).to_u8())
+                        x86.console.put(10)
+                    }
+                } else if save(n - 6) {
+                    // saved\n
+                    text(11426315264371)
+                } else {
+                    // write error\n
+                    text(8243030313088414327)
+                    text(175271794)
+                }
+            } else {
+                // unknown\n
+                text(751669508295061109)
+            }
+        }
+    }
+}

@@ -472,3 +472,27 @@ the screen and polls translated PS/2 scan set 1. The keyboard supports
 US letters, Shift for capitals, digits, basic punctuation, Enter and
 Backspace. The keyboard test sends actual virtual key events with QMP
 and reads the VGA framebuffer to check the edited text.
+
+## Interactive Blood shell
+
+From the repository root, use the freestanding compiler and linker setup
+above. Use fresh output paths for the boot disk and the writable data disk.
+
+```sh
+export PATH="$PWD/tools/freestanding:$PATH"
+(cd freestanding/shell && blood build --offline --target freestanding-x64 -o ../../shell.elf)
+(cd freestanding/hello && BLOOD_FS_USER=1 blood build --offline --target freestanding-x64 -o ../../hello.elf)
+disk shell.elf shell.img
+volume shell-data.img --program hello.elf
+qemu-system-x86_64 -m 64M -boot c -nic none \
+  -drive file=shell.img,format=raw,if=ide,index=0 \
+  -drive file=shell-data.img,format=raw,if=ide,index=1
+```
+
+Type `help` for commands. Input is limited to 64 characters including the
+command. Use `echo TEXT` or `clear` to try the console. Use `ls` to list
+the two recognized root entries, `cat` to read NOTE.TXT and `write TEXT`
+to replace it with one line. Reuse the data image to keep edits across
+boots. Use `run` to execute PROGRAM.ELF synchronously in Ring 3. The hello
+fixture returns 42. Only run trusted fixtures since the shell waits for
+the program to exit. Use `halt` to stop the CPU and close QEMU manually.
