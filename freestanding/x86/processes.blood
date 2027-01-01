@@ -25,6 +25,7 @@ pub fn spawn() -> u64 needs { x86.Atomic, x86.Mmio } {
         }
         x86.Atomic.store(record, generation)
         x86.Atomic.store(record + 16, 0)
+        x86.Atomic.store(record + 24, 0)
         x86.Atomic.store(record + 8, 1)
         return (generation << 1) | slot
     }

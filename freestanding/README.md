@@ -343,3 +343,12 @@ reaps processes, clearing the private page before reuse. One assigned
 worker advances each ready process through running and exited states.
 Call 0 returns the PID. Reaping consumes the exit status once. The test
 exercises capacity, premature reaping, reuse and stale PID rejection.
+
+### Paired mailboxes
+
+Call 2 sends a byte (1–255) to the other slot in the current two-process
+batch. It returns 0, -22 for invalid data, -3 for an inactive peer or -11
+for a full inbox. Call 3 atomically consumes one byte or returns 0 for an
+empty inbox. The kernel clears the inbox when creating a process. Reaping
+and slot reuse occur only after both workers finish. No user pointers cross
+this ABI.
