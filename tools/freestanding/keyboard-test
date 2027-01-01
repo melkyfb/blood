@@ -63,7 +63,7 @@ with tempfile.TemporaryDirectory() as tmp:
             for line, output in [
                 ("help", b"clear halt"), ("ls", b"NOTE.TXT\nPROGRAM.ELF"),
                 ("cat", b"new"), ("write hello", b"saved"), ("cat", b"hello"),
-                ("run", b"exit 42"), ("run", b"exit 42"), ("bad", b"unknown"),
+                ("run", b"exit 42"), ("run", b"exit 42"), ("cat", b"Hello"), ("bad", b"unknown"),
                 ("clear", b"clear"), ("echo Blood", b"Blood"),
             ]:
                 type_line(line)

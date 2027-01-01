@@ -24,3 +24,4 @@ invalid_data:
 .byte 0
 .ascii "/tmp/log"
 .ascii "/tmp/run/test"
+.ascii "/disk/NOTE.TXT"

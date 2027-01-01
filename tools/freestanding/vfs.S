@@ -90,7 +90,15 @@ vfs_write:
     cmp 24(%r9), %r10
     jbe 1f
     mov %r10, 24(%r9)
-1:  mov %rdx, %rax
+1:  cmp $0x30000, %r9
+    jb 2f
+    cmp $0x30280, %r9
+    jae 2f
+    test %rdx, %rdx
+    jz 2f
+    mov (%r9), %rdi
+    movb $1, 20(%rdi)
+2:  mov %rdx, %rax
     jmp vfs_done
 vfs_open:
     test %rdx, %rdx
@@ -108,6 +116,14 @@ vfs_open:
 2:  add $40, %r9
     cmp %r10, %r9
     jb 1b
+    cmp $0x30280, %r10
+    je 6f
+    cmpq $1, 0x2fc00
+    jne 6f
+    mov $0x30000, %r9
+    mov $0x30280, %r10
+    jmp 1b
+6:  lea nodes_end(%rip), %r10
     cmp $15, %rax
     je vfs_create
     cmp $16, %rax

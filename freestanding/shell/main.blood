@@ -62,9 +62,17 @@ fn save(size: u64) -> bool needs { x86.Mmio, x86.Ports, x86.Cpu } {
 
 fn launch() -> u64 needs { x86.Mmio, x86.Ports, x86.Cpu, x86.Atomic, x86.Ring0 } {
     if !x86.fat.program() || !x86.loader.load() { return 256 }
+    if !x86.diskfs.attach() { return 256 }
     let pid = x86.processes.spawn()
-    if pid == 0 || !x86.processes.run(pid) { return 256 }
-    x86.processes.reap(pid)
+    if pid == 0 {
+        x86.diskfs.flush()
+        return 256
+    }
+    let ok = x86.processes.run(pid)
+    let saved = x86.diskfs.flush()
+    let status = x86.processes.reap(pid)
+    if !ok || !saved { return 256 }
+    status
 }
 
 @overflow(wrap)

@@ -496,3 +496,17 @@ to replace it with one line. Reuse the data image to keep edits across
 boots. Use `run` to execute PROGRAM.ELF synchronously in Ring 3. The hello
 fixture returns 42. Only run trusted fixtures since the shell waits for
 the program to exit. Use `halt` to stop the CPU and close QEMU manually.
+
+### Persistent VFS mount
+
+The foreground shell publishes FAT32 text files as /disk/NAME.TXT during
+Ring 3 execution. The existing open, read, write, close, rewind and kind
+calls share a bounded cache with four descriptors per process. The kernel
+writes dirty files back on process exit. Directory changes belong to the
+shell. The hello fixture demonstrates this by replacing the first byte of
+NOTE.TXT with H. Use disposable images. Writes are not journaled.
+
+The supported root has 16 short entries. Text files occupy one 512-byte
+sector, with uppercase alphanumeric base names of one to eight characters.
+Cluster allocation checks both FATs, preserves reserved bits and updates
+both FSInfo copies. NOTE.TXT is reserved for the boot test.

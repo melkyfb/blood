@@ -3,6 +3,7 @@ namespace x86.processes
 /// The bootstrap CPU owns creation and reaping. One worker owns each run.
 /// Records at 0x23000 contain generation, state and exit status.
 pub fn init() needs { x86.Atomic } {
+    x86.Atomic.store(195584, 0)
     x86.Atomic.store(143360, 0)
     x86.Atomic.store(143368, 0)
     x86.Atomic.store(143392, 0)
