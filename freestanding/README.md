@@ -447,3 +447,13 @@ Each request transfers 256 words. Writes issue a cache flush. The caller
 owns the channel and supplies a mapped, aligned 512-byte buffer. The
 storage fixture checks a test signature before overwriting sector 1.
 Use disposable QEMU images only. Never attach a physical drive.
+
+## FAT32 data disk
+
+The volume tool creates a new sparse 64 MiB FAT32 superfloppy with
+512-byte clusters, two mirrored FATs and a single root cluster. The
+guest checks this layout and the fixture volume ID before use. The
+persist sample rewrites the preallocated NOTE.TXT cluster, flushes
+it and updates the directory size. A second boot verifies the bytes.
+This driver targets these generated images only. It has no journal,
+cluster allocator, long names or general FAT directory mutation.

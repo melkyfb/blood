@@ -1,0 +1,59 @@
+namespace x86.fat
+
+/// The volume tool's FAT32 profile. One owner, fixed bounce buffers at
+/// 0x28000 (boot), 0x28200 (directory), 0x28400 and 0x28600 (FAT copies).
+pub fn mount() -> bool needs { x86.Ports, x86.Cpu, x86.Mmio } {
+    if !x86.ata.read(0, 163840) { return false }
+    if x86.Mmio.read16(164350) != 43605 || x86.Mmio.read32(163872) != 131072 { return false }
+    if x86.Mmio.read8(163851) != 0 || x86.Mmio.read8(163852) != 2 || x86.Mmio.read8(163853) != 1 { return false }
+    if x86.Mmio.read16(163854) != 32 || x86.Mmio.read8(163856) != 2 { return false }
+    if x86.Mmio.read16(163862) != 0 || x86.Mmio.read32(163876) != 1024 || x86.Mmio.read32(163884) != 2 { return false }
+    if x86.Mmio.read8(163907) != 49 || x86.Mmio.read16(163908) != 18003 || x86.Mmio.read8(163910) != 66 { return false }
+    x86.ata.read(2080, 164352)
+}
+
+@overflow(wrap)
+pub fn find(name: u64, ext: u16, last: u8) -> u64 needs { x86.Mmio } {
+    loop (p: u64 = 164352) {
+        if p == 164864 || x86.Mmio.read8(p) == 0 { return 0 }
+        if x86.Mmio.read64(p) == name && x86.Mmio.read16(p + 8) == ext && x86.Mmio.read8(p + 10) == last && x86.Mmio.read8(p + 11) == 32 { return p }
+        continue(p + 32)
+    }
+}
+
+@overflow(wrap)
+pub fn cluster(p: u64) -> u64 needs { x86.Mmio } {
+    (x86.Mmio.read16(p + 20).to_u64() << 16) | x86.Mmio.read16(p + 26).to_u64()
+}
+
+@overflow(wrap)
+pub fn following(c: u64) -> u64 needs { x86.Ports, x86.Cpu, x86.Mmio } {
+    if c < 3 || c >= 128994 { return 0 }
+    let sector = c >> 7
+    if !x86.ata.read(32 + sector, 164864) || !x86.ata.read(1056 + sector, 165376) { return 0 }
+    let off = (c & 127) * 4
+    let a = x86.Mmio.read32(164864 + off)
+    if a != x86.Mmio.read32(165376 + off) { return 0 }
+    (a & 268435455).to_u64()
+}
+
+/// NOTE.TXT has one preallocated cluster. Zero indicates a failed read.
+@overflow(wrap)
+pub fn note() -> u64 needs { x86.Ports, x86.Cpu, x86.Mmio } {
+    let p = find(2314885531442630478, 22612, 84)
+    if p == 0 || cluster(p) != 3 || following(3) < 268435448 { return 0 }
+    let size = x86.Mmio.read32(p + 28).to_u64()
+    if size > 512 || !x86.ata.read(2081, 165888) { return 0 }
+    size
+}
+
+/// Write the note buffer at 0x28800 and update its directory length.
+@overflow(wrap)
+pub fn save(size: u64) -> bool needs { x86.Ports, x86.Cpu, x86.Mmio } {
+    if size == 0 || size > 512 { return false }
+    let p = find(2314885531442630478, 22612, 84)
+    if p == 0 || cluster(p) != 3 || following(3) < 268435448 { return false }
+    if !x86.ata.write(2081, 165888) { return false }
+    x86.Mmio.write32(p + 28, size.to_u32())
+    x86.ata.write(2080, 164352)
+}
