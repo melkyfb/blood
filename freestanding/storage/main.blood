@@ -1,0 +1,13 @@
+namespace storage
+
+pub fn main() -> u8 {
+    provide { x86.Ports, x86.Cpu, x86.Mmio } {
+        if !x86.ata.read(0, 163840) { return 78 }
+        if x86.Mmio.read32(163840) != 1096040770 { return 49 }
+        if x86.ata.write(268435456, 163840) || x86.ata.read(0, 163841) { return 50 }
+        x86.Mmio.write16(164350, 4660)
+        if !x86.ata.write(1, 163840) || !x86.ata.read(1, 164352) { return 51 }
+        if x86.Mmio.read16(164862) != 4660 { return 52 }
+        65
+    }
+}

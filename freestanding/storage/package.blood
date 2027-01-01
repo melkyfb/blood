@@ -1,0 +1,5 @@
+Package {
+    name: "storage"
+    entry: "storage.main"
+    deps: [Dep { name: "core" }, Dep { name: "x86", allow_ffi: true }]
+}

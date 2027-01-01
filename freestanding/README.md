@@ -439,3 +439,11 @@ Kind returns 1 for directories and 2 for regular files. The RAM mount
 allows eight dynamic nodes under /tmp with alphanumeric path components
 and paths up to 63 bytes. The parent directory must already exist.
 Created files have 512 bytes of capacity and start empty.
+
+## ATA PIO
+
+x86.ata uses bounded polling on the primary IDE slave and 28-bit LBAs.
+Each request transfers 256 words. Writes issue a cache flush. The caller
+owns the channel and supplies a mapped, aligned 512-byte buffer. The
+storage fixture checks a test signature before overwriting sector 1.
+Use disposable QEMU images only. Never attach a physical drive.

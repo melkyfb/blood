@@ -1,0 +1,16 @@
+# All writes target private QEMU images. The boot drive is IDE index 0.
+(cd freestanding/storage; "$BLOOD_FS_COMPILER" build --offline --target freestanding-x64 -o "$tmp/storage.elf")
+disk "$tmp/storage.elf" "$tmp/storage.img"
+boot 233 N storage
+python3 - "$tmp/ata.img" <<'PY'
+import struct, sys
+with open(sys.argv[1], "xb") as image:
+    image.write(struct.pack("<I", 1096040770))
+    image.truncate(2**20)
+PY
+(args+=(-drive file="$tmp/ata.img",format=raw,if=ide,index=1); boot 233 A storage)
+python3 - "$tmp/ata.img" <<'PY'
+import pathlib, sys
+data = pathlib.Path(sys.argv[1]).read_bytes()
+assert data[512:1022] == data[:510] and data[1022:1024] == b'\x34\x12'
+PY

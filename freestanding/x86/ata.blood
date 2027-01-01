@@ -1,0 +1,66 @@
+namespace x86.ata
+
+/// Primary IDE slave, LBA28, one 512-byte sector, polling with IF clear.
+@overflow(wrap)
+fn settle() needs { x86.Ports } {
+    loop (i: u64 = 0) {
+        if i == 4 { break }
+        if x86.Ports.in8(1014) == 255 { break }
+        continue(i + 1)
+    }
+}
+
+@overflow(wrap)
+fn ready(data: bool) -> bool needs { x86.Ports, x86.Cpu } {
+    loop (i: u64 = 0) {
+        let status = x86.Ports.in8(503)
+        if status == 0 || status == 255 || i == 100000 { return false }
+        if (status & 128) == 0 {
+            if (status & 33) != 0 { return false }
+            if ((status & 8) != 0) == data { return true }
+        }
+        x86.Cpu.pause()
+        continue(i + 1)
+    }
+}
+
+@overflow(wrap)
+fn transfer(lba: u64, buffer: u64, writing: bool) -> bool needs { x86.Ports, x86.Cpu, x86.Mmio } {
+    if lba >= 268435456 || buffer == 0 || (buffer & 1) != 0 || buffer + 512 < buffer { return false }
+    x86.Ports.out8(502, 240 | (lba >> 24).to_u8())
+    settle()
+    if !ready(false) { return false }
+    x86.Ports.out8(498, 1)
+    x86.Ports.out8(499, lba.to_u8())
+    x86.Ports.out8(500, (lba >> 8).to_u8())
+    x86.Ports.out8(501, (lba >> 16).to_u8())
+    let cmd: u8 = if writing { 48 } else { 32 }
+    x86.Ports.out8(503, cmd)
+    settle()
+    if !ready(true) { return false }
+    loop (offset: u64 = 0) {
+        if offset == 512 { break }
+        if writing {
+            x86.Ports.out16(496, x86.Mmio.read16(buffer + offset))
+        } else {
+            x86.Mmio.write16(buffer + offset, x86.Ports.in16(496))
+        }
+        continue(offset + 2)
+    }
+    settle()
+    if !ready(false) { return false }
+    if writing {
+        x86.Ports.out8(503, 231)
+        settle()
+        return ready(false)
+    }
+    true
+}
+
+pub fn read(lba: u64, buffer: u64) -> bool needs { x86.Ports, x86.Cpu, x86.Mmio } {
+    transfer(lba, buffer, false)
+}
+
+pub fn write(lba: u64, buffer: u64) -> bool needs { x86.Ports, x86.Cpu, x86.Mmio } {
+    transfer(lba, buffer, true)
+}
