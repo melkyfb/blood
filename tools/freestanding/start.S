@@ -31,6 +31,8 @@ gdt:
 task_descriptor:
     .quad 0x0000890000000067
     .quad 0
+    .quad 0x00affb000000ffff  # User code, selector 0x2b
+    .quad 0x00cff3000000ffff  # User data, selector 0x33
 gdtr:
     .word gdtr-gdt-1
     .quad gdt
@@ -425,3 +427,6 @@ bfs_private:
     mov %rsi, 0x401000
     mov %rcx, %cr3
 1:  ret
+
+# The compiler assembles the Ring 3 fixture with the preprocessed startup.
+#include "user.S"

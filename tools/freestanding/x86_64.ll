@@ -428,3 +428,10 @@ entry:
   %v = call i64 @bfs_private(i64 %0, i64 %1)
   ret i64 %v
 }
+
+declare i64 @bfs_user(i64)
+define i64 @bfs_x64_user_probe(i64) #0 {
+entry:
+  %v = call i64 @bfs_user(i64 %0)
+  ret i64 %v
+}

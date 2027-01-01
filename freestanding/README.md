@@ -298,3 +298,18 @@ code page at 0x400000. Virtual 0x401000 maps a different writable NX page
 in each root. The test alternates between both roots and checks that each
 retains its own value. The boot CR3 is restored after each operation.
 These fixed roots are separate from the SMP and heap fixtures.
+
+## Ring 3 test ABI
+
+After x86.spaces.init, Ring0.user_probe runs a fixed assembly routine in
+each root using IRETQ, a user stack and a private IDT. INT 0x80 with
+RAX=0 returns the space ID. RAX=1 exits with the value in RDI. Unknown
+numbers return -38. A TSS privilege stack handles entry into the kernel.
+
+The probe checks CPL, writes its private data and attempts three forbidden
+accesses. The page-fault handler checks the instruction address, CR2 and
+error code for a kernel read, code write and read of the other private
+frame through the supervisor alias. The probe must complete all three
+checks before returning. UVM signals success for both roots. This is a
+single-CPU test with trusted firmware and fixed code, not a loader or a
+security boundary for arbitrary programs.

@@ -9,6 +9,10 @@ pub fn main() -> u8 {
         if x86.Ring0.swap_private(0, 23) != 17 { return 52 }
         if x86.Ring0.swap_private(1, 31) != 29 { return 53 }
         if x86.Ring0.read_cr3() != 4096 { return 54 }
+        if x86.Ring0.user_probe(0) != 23 || x86.Ring0.user_probe(1) != 32 { return 55 }
+        if x86.Ring0.swap_private(0, 0) != 24 || x86.Ring0.swap_private(1, 0) != 32 { return 56 }
+        if x86.Ring0.read_cr3() != 4096 { return 57 }
+        x86.Ports.out8(233, 85)
         x86.Ports.out8(233, 86)
         77
     }
