@@ -2530,6 +2530,7 @@ test "cli_parse: build --std-store rejects all other build-local flags and keeps
         ("--tsan", ["build", "--std-store", "/tmp/ss", "--tsan"]),
         ("--ubsan", ["build", "--std-store", "/tmp/ss", "--ubsan"]),
         ("--symbols", ["build", "--std-store", "/tmp/ss", "--symbols"]),
+        ("--symbols", ["build", "--std-store", "/tmp/ss", "--symbols=lines"]),
         ("--trap", ["build", "--std-store", "/tmp/ss", "--trap", "brief"]),
         ("--export-rt", ["build", "--std-store", "/tmp/ss", "--export-rt"]),
         ("--dylib", ["build", "--std-store", "/tmp/ss", "--dylib"]),
@@ -2630,13 +2631,13 @@ test "cli_parse: blood build --trap parses blame/brief/abort and enforces mode m
     assert has_flag_token(verb_help("build"), "--trap")
     assert !has_flag_token(verb_help("build"), "--strip-blame")
     assert !has_flag_token(cli_help_all(), "--strip-blame")
-    assert pa(["build", "app.main"])?.cmd is Command.Build { trap: .Blame, symbols: false, .. }
+    assert pa(["build", "app.main"])?.cmd is Command.Build { trap: .Blame, symbols: .Off, .. }
     assert pa(["build", "--dev", "--trap", "blame", "app.main"])?.cmd is Command.Build { trap: .Blame, dev: true, .. }
     assert pa(["build", "--emit", "ir", "--trap=blame", "app.main", "-o", "/tmp/ir"])?.cmd is Command.Build { trap: .Blame, emit_ir: true, .. }
-    assert pa(["build", "--trap", "brief", "app.main"])?.cmd is Command.Build { trap: .Brief, symbols: false, dev: false, .. }
+    assert pa(["build", "--trap", "brief", "app.main"])?.cmd is Command.Build { trap: .Brief, symbols: .Off, dev: false, .. }
     assert pa(["build", "--release", "--emit", "cdylib", "--trap=brief", "app.main", "-o", "a.so"])?.cmd is Command.Build { trap: .Brief, kind: .CDylib, .. }
-    assert pa(["build", "--release", "--trap", "abort", "app.main", "-o", "app"])?.cmd is Command.Build { trap: .Abort, symbols: false, kind: .Executable, .. }
-    assert pa(["build", "--trap=abort", "--symbols", "app.main"])?.cmd is Command.Build { trap: .Abort, symbols: true, kind: .Executable, .. }
+    assert pa(["build", "--release", "--trap", "abort", "app.main", "-o", "app"])?.cmd is Command.Build { trap: .Abort, symbols: .Off, kind: .Executable, .. }
+    assert pa(["build", "--trap=abort", "--symbols", "app.main"])?.cmd is Command.Build { trap: .Abort, symbols: .Full, kind: .Executable, .. }
     assert try { let _ = pa(["build", "--strip-blame", "app.main"])?; false } catch {
         CliError.UnknownFlag { flag: "--strip-blame" } => true
         _ => ?
@@ -2647,6 +2648,8 @@ test "cli_parse: blood build --trap parses blame/brief/abort and enforces mode m
     }
     let refused: Vec<(str, Vec<str>)> = [
         ("--symbols", ["build", "--trap", "brief", "--symbols", "app.main"]),
+        ("--symbols", ["build", "--trap", "brief", "--symbols=lines", "app.main"]),
+        ("--symbols", ["build", "--trap", "brief", "--symbols=full", "app.main"]),
         ("--dev", ["build", "--dev", "--trap", "brief", "app.main"]),
         ("--dev", ["build", "--dev", "--trap", "abort", "app.main"]),
         ("--emit-ir", ["build", "--emit-ir", "--trap", "brief", "app.main", "-o", "/tmp/ir"]),
@@ -2662,6 +2665,55 @@ test "cli_parse: blood build --trap parses blame/brief/abort and enforces mode m
         assert try { let _ = pa(argv)?; false } catch {
             CliError.BadOperand { verb: "build", arg: "--trap", want, refusal: true } => want.contains(needle)
             _ => ?
+        }
+    }
+}
+
+test "cli_parse: --symbols[=lines|full] parses on build and run and rejects bad or duplicate" {
+    assert verb_help("build").contains("[--symbols[=lines|full]]")
+    assert verb_help("build").contains("--symbols[=VAL]")
+    assert verb_help("run").contains("[--symbols[=lines|full]]")
+    assert verb_help("run").contains("--symbols[=VAL]")
+    // Bare --symbols defaults to Full and never consumes the following ENTRY.
+    let b_bare = pa(["build", "--symbols", "app.main"])?.cmd
+    assert b_bare is Command.Build { entry: "app.main", symbols: .Full, .. }
+    let b_full = pa(["build", "--symbols=full", "app.main"])?.cmd
+    assert b_full is Command.Build { entry: "app.main", symbols: .Full, .. }
+    let b_lines = pa(["build", "--symbols=lines", "app.main"])?.cmd
+    assert b_lines is Command.Build { entry: "app.main", symbols: .Lines, .. }
+    let b_ab = pa(["build", "--trap=abort", "--symbols=lines", "app.main"])?.cmd
+    assert b_ab is Command.Build { trap: .Abort, symbols: .Lines, .. }
+    let r_bare = pa(["run", "--symbols", "app.main"])?.cmd
+    assert r_bare is Command.Run { target_entry: "app.main", symbols: .Full, .. }
+    let r_lines = pa(["run", "--release", "--symbols=lines", "app.main"])?.cmd
+    assert r_lines is Command.Run { target_entry: "app.main", dev: false, symbols: .Lines, .. }
+    let r_full = pa(["run", "--symbols=full", "app.main"])?.cmd
+    assert r_full is Command.Run { target_entry: "app.main", symbols: .Full, .. }
+    for verb in ["build", "run"] {
+        for bad in ["off", "", "bogus"] {
+            let flag = "--symbols=$bad"
+            assert try { let _ = pa([verb.clone(), flag, "app.main"])?; false } catch {
+                CliError.BadOperand { verb: v, arg, want, refusal: false } => {
+                    v == verb && arg == bad && want == "lines or full"
+                }
+                _ => ?
+            }
+        }
+        let dups: Vec<(str, str)> = [
+            ("--symbols", "--symbols"),
+            ("--symbols", "--symbols=lines"),
+            ("--symbols=lines", "--symbols"),
+            ("--symbols=lines", "--symbols=full"),
+            ("--symbols=full", "--symbols=full"),
+        ]
+        for (a, b) in dups {
+            let argv: Vec<str> = [verb.clone(), a.clone(), b.clone(), "app.main"]
+            assert try { let _ = pa(argv)?; false } catch {
+                CliError.BadOperand { verb: v, arg: "--symbols", want, refusal: true } => {
+                    v == verb && want.contains("cannot repeat")
+                }
+                _ => ?
+            }
         }
     }
 }
@@ -2776,6 +2828,7 @@ test "cli_parse: build --emit selects output kind, conflicts with legacy flags, 
     // IR export refuses flags it does not honor (`--symbols`, `--state-type`, `--emit-header`).
     let bad_ir_opts: Vec<(str, Vec<str>)> = [
         ("--symbols", ["build", "--emit", "ir", "--symbols", "-o", "dir"]),
+        ("--symbols", ["build", "--emit", "ir", "--symbols=lines", "-o", "dir"]),
         ("--symbols", ["build", "--emit-ir", "--symbols", "app.main", "-o", "dir"]),
         ("--state-type", ["build", "--emit", "ir", "--state-type", "Foo", "-o", "dir"]),
         ("--state-type", ["build", "--emit-ir", "--state-type", "Foo", "app.main", "-o", "dir"]),
@@ -3289,11 +3342,17 @@ test "cli_parse: every verb except pkg and test refuses repeated Once value flag
         let spec = VERB_SPECS[i]
         if spec.kind is CommandVerb.Pkg | CommandVerb.Test { continue }
         for sp in verb_flags(spec) {
-            if !(sp.kind is FlagKind.Value && sp.arity is FlagArity.Once) { continue }
+            if !(sp.kind is FlagKind.Value | FlagKind.OptionalValue) { continue }
+            if !(sp.arity is FlagArity.Once) { continue }
             if spec.verb == "build" && (sp.name == "--lto" || sp.name == "--pgo" || sp.name == "--opt") { continue }
             let flag = sp.name.clone()
+            let argv: Vec<str> = if sp.kind is FlagKind.OptionalValue {
+                [spec.verb.clone(), flag.clone(), "$flag=a"]
+            } else {
+                [spec.verb.clone(), flag.clone(), "a", flag, "b"]
+            }
             let err = try {
-                let _ = pa([spec.verb.clone(), flag.clone(), "a", flag, "b"])?
+                let _ = pa(argv)?
                 Option.None<CliError>
             } catch {
                 e => Option.Some(e)
