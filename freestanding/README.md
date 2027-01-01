@@ -510,3 +510,17 @@ The supported root has 16 short entries. Text files occupy one 512-byte
 sector, with uppercase alphanumeric base names of one to eight characters.
 Cluster allocation checks both FATs, preserves reserved bits and updates
 both FSInfo copies. NOTE.TXT is reserved for the boot test.
+
+### Shell arguments
+
+The initial directory is /disk. Use `cd ..`, `cd disk`, `cd rom`,
+`cd /disk`, `cd /rom`, `cd /`, `pwd` and `ls` to navigate the shell
+namespace. Try `cat id` under /rom. Use Up and Down to recall commands
+or `history` to print the last eight entries including the current command.
+
+In /disk, omit the extension and separate arguments with one space.
+`put log two words` creates or replaces LOG.TXT, `cat log` displays it,
+`mv log old` renames it and `rm old` deletes it. `write TEXT` and `cat`
+still default to NOTE.TXT. Use `run answer` to launch ANSWER.ELF.
+Pass additional executables to the volume tool with repeated
+`--elf NAME=path.elf` arguments. The shell test installs both samples.

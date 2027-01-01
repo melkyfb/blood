@@ -10,27 +10,59 @@ fn text(word: u64) needs { x86.Mmio, x86.Ports } {
     }
 }
 
-/// Keep the command on one VGA row. Zero-pad the first word for exact matches.
+/// Keep the command on one VGA row. Recall the last eight commands.
 @overflow(wrap)
 fn line() -> u64 needs { x86.Mmio, x86.Ports, x86.Cpu } {
-    x86.Mmio.write64(168448, 0)
-    loop (n: u64 = 0) {
+    let count = x86.Mmio.read64(169976)
+    loop (n: u64 = 0, depth: u64 = 0) {
         let c = x86.console.key()
         if c == 10 {
             x86.console.put(c)
+            if n != 0 {
+                let slot = 169984 + (count & 7) * 72
+                x86.Mmio.write64(slot, n)
+                loop (i: u64 = 0) {
+                    if i == n { break }
+                    x86.Mmio.write8(slot + 8 + i, x86.Mmio.read8(168448 + i))
+                    continue(i + 1)
+                }
+                x86.Mmio.write64(169976, count + 1)
+            }
             break n
+        }
+        if c >= 11 && c <= 12 {
+            if c == 11 {
+                if depth == 8 { continue(n, depth) }
+                if depth == count { continue(n, depth) }
+            } else if depth == 0 { continue(n, depth) }
+            let back = if c == 11 { depth + 1 } else { depth - 1 }
+            let slot = 169984 + ((count - back) & 7) * 72
+            let size = if back == 0 { 0 } else { x86.Mmio.read64(slot) }
+            loop (j: u64 = 0) {
+                if j == n { break }
+                x86.console.put(8)
+                continue(j + 1)
+            }
+            loop (j: u64 = 0) {
+                if j == size { break }
+                let key = x86.Mmio.read8(slot + 8 + j)
+                x86.Mmio.write8(168448 + j, key)
+                x86.console.put(key)
+                continue(j + 1)
+            }
+            continue(size, back)
         }
         if c == 8 && n > 0 {
             x86.Mmio.write8(168448 + n - 1, 0)
             x86.console.put(c)
-            continue(n - 1)
+            continue(n - 1, depth)
         }
         if c >= 32 && c <= 126 && n < 64 {
             x86.Mmio.write8(168448 + n, c)
             x86.console.put(c)
-            continue(n + 1)
+            continue(n + 1, depth)
         }
-        continue(n)
+        continue(n, depth)
     }
 }
 
@@ -46,18 +78,18 @@ fn show(start: u64, size: u64) needs { x86.Mmio, x86.Ports } {
 }
 
 @overflow(wrap)
-fn save(size: u64) -> bool needs { x86.Mmio, x86.Ports, x86.Cpu } {
+fn save(name: u64, start: u64, size: u64) -> bool needs { x86.Mmio, x86.Ports, x86.Cpu } {
     loop (i: u64 = 0) {
         if i == 512 { break }
         if i < size {
-            x86.Mmio.write8(165888 + i, x86.Mmio.read8(168454 + i))
+            x86.Mmio.write8(165888 + i, x86.Mmio.read8(168448 + start + i))
         } else {
             x86.Mmio.write8(165888 + i, 0)
         }
         continue(i + 1)
     }
     x86.Mmio.write8(165888 + size, 10)
-    x86.fat.save(size + 1)
+    x86.fat.put(name, 165888, size + 1)
 }
 
 fn launch(name: u64) -> u64 needs { x86.Mmio, x86.Ports, x86.Cpu, x86.Atomic, x86.Ring0 } {
@@ -73,92 +105,6 @@ fn launch(name: u64) -> u64 needs { x86.Mmio, x86.Ports, x86.Cpu, x86.Atomic, x8
     let status = x86.processes.reap(pid)
     if !ok || !saved { return 256 }
     status
-}
-
-@overflow(wrap)
-pub fn main() -> u8 {
-    provide { x86.Mmio, x86.Ring0, x86.Ports, x86.Atomic, x86.Cpu } {
-        x86.Ring0.cli()
-        if !x86.spaces.pool_init() { return 49 }
-        x86.processes.init()
-        x86.console.clear()
-        x86.Mmio.write8(167944, 0)
-        // Blood shell - type help\n
-        text(7526395018004622402)
-        text(8751655354077310053)
-        text(752220320565323120)
-        loop {
-            // >
-            text(8254)
-            let n = line()
-            let op = x86.Mmio.read64(168448)
-            if n == 0 { continue }
-            let running = op == 7239026 || (op & 4294967295) == 544109938
-            // halt
-            if op == 1953259880 { return 72 }
-            // help
-            if op == 1886152040 {
-                // ls cat write TEXT run echo TEXT clear halt\n
-                text(8583988851391886188)
-                text(6360582546848508274)
-                text(7162166441191546964)
-                text(2329583962044788584)
-                text(7018895694889315427)
-                text(685164)
-            // clear
-            } else if op == 491260308579 {
-                x86.console.clear()
-            // echo
-            } else if n >= 5 && (op & 1099511627775) == 139308065637 {
-                show(168453, n - 5)
-            // ls, cat, run, write
-            } else if op == 29548 || op == 7627107 || running || (n > 6 && (op & 281474976710655) == 35620116853367) {
-                if !x86.fat.mount() {
-                    // no disk\n
-                    text(750820659375927150)
-                // ls
-                } else if op == 29548 {
-                    listing()
-                // cat
-                } else if op == 7627107 {
-                    let size = x86.fat.note()
-                    if size == 0 {
-                        // read error\n
-                        text(8246765057466262898)
-                        text(684655)
-                    } else {
-                        show(165888, size)
-                    }
-                // run
-                } else if running {
-                    let name = if n == 3 { 2327588404059918928 } else { basename(4, n) }
-                    let code = launch(name)
-                    if code > 255 {
-                        // run error\n
-                        text(8030606864216388978)
-                        text(2674)
-                    } else {
-                        // exit
-                        text(139392022629)
-                        if code >= 100 { x86.console.put((48 + code / 100).to_u8()) }
-                        if code >= 10 { x86.console.put((48 + (code / 10) % 10).to_u8()) }
-                        x86.console.put((48 + code % 10).to_u8())
-                        x86.console.put(10)
-                    }
-                } else if save(n - 6) {
-                    // saved\n
-                    text(11426315264371)
-                } else {
-                    // write error\n
-                    text(8243030313088414327)
-                    text(175271794)
-                }
-            } else {
-                // unknown\n
-                text(751669508295061109)
-            }
-        }
-    }
 }
 
 /// Convert a shell argument to an ASCII FAT base name. Reject truncation.
@@ -190,4 +136,184 @@ priv fn listing() needs { x86.Mmio, x86.Ports } {
         }
         continue(p + 32)
     }
+}
+
+@overflow(wrap)
+priv fn split(start: u64, n: u64) -> u64 needs { x86.Mmio } {
+    loop (i: u64 = start) {
+        if i >= n || x86.Mmio.read8(168448 + i) == 32 { return i }
+        continue(i + 1)
+    }
+}
+
+@overflow(wrap)
+priv fn token(start: u64, end: u64) -> u64 needs { x86.Mmio } {
+    if start >= end || end - start > 8 { return 0 }
+    loop (i: u64 = end, v: u64 = 0) {
+        if i == start { return v }
+        continue(i - 1, (v << 8) | x86.Mmio.read8(168447 + i).to_u64())
+    }
+}
+
+@overflow(wrap)
+priv fn history(count: u64) needs { x86.Mmio, x86.Ports } {
+    loop (i: u64 = if count > 8 { count - 8 } else { 0 }) {
+        if i == count { break }
+        let slot = 169984 + (i & 7) * 72
+        show(slot + 8, x86.Mmio.read64(slot))
+        continue(i + 1)
+    }
+}
+
+@overflow(wrap)
+pub fn main() -> u8 {
+    provide { x86.Mmio, x86.Ring0, x86.Ports, x86.Atomic, x86.Cpu } {
+        x86.Ring0.cli()
+        if !x86.spaces.pool_init() { return 49 }
+        x86.processes.init()
+        x86.console.clear()
+        x86.Mmio.write8(167944, 0)
+        x86.Mmio.write64(169976, 0)
+        // Blood shell - type help\n
+        text(7526395018004622402)
+        text(8751655354077310053)
+        text(752220320565323120)
+        // Directory IDs for root, disk and ROM.
+        loop (cwd: u64 = 1) {
+            // >
+            text(8254)
+            let n = line()
+            if n == 0 { continue(cwd) }
+            let end = split(0, n)
+            let op = token(0, end)
+            let arg = end + 1
+            let rest = token(arg, n)
+            let next = split(arg, n)
+            // halt
+            if op == 1953259880 && end == n { return 72 }
+            // help
+            if op == 1886152040 {
+                // pwd cd ls cat write put mv rm run history echo clear halt\n
+                text(7791337732258953072)
+                text(8248096926774534259)
+                text(2338623230952436841)
+                text(8462862304220837485)
+                text(8245937481777160302)
+                text(7142831503144460409)
+                text(7809637717404378476)
+                text(2676)
+            // clear
+            } else if op == 491260308579 {
+                x86.console.clear()
+            // history
+            } else if op == 34184295202646376 {
+                history(x86.Mmio.read64(169976))
+            // echo
+            } else if op == 1869112165 && arg <= n {
+                show(168448 + arg, n - arg)
+            // pwd
+            } else if op == 6584176 {
+                if cwd == 1 {
+                    // /disk\n
+                    text(11456614065199)
+                } else if cwd == 2 {
+                    // /rom\n
+                    text(44785693231)
+                } else {
+                    // /\n
+                    text(2607)
+                }
+            // cd
+            } else if op == 25699 {
+                // /, ..
+                if rest == 47 || rest == 11822 { continue(0) }
+                // /disk, disk
+                if rest == 461497787439 || (cwd == 0 && rest == 1802725732) { continue(1) }
+                // /rom, rom
+                if rest == 1836020271 || (cwd == 0 && rest == 7171954) { continue(2) }
+                // bad path\n
+                text(7526748011450622306)
+                text(10)
+            // ls
+            } else if cwd == 0 && op == 29548 {
+                // disk rom\n
+                text(7885646956116273508)
+                text(10)
+            // ls
+            } else if cwd == 2 && op == 29548 {
+                // id\n
+                text(681065)
+            // cat, id
+            } else if cwd == 2 && op == 7627107 && rest == 25705 {
+                // Blood\n
+                text(11426482580546)
+            } else if cwd != 1 {
+                // unknown\n
+                text(751669508295061109)
+            } else if !x86.fat.mount() {
+                // no disk\n
+                text(750820659375927150)
+            // ls
+            } else if op == 29548 {
+                listing()
+            // cat
+            } else if op == 7627107 {
+                let name = if end == n { 2314885531442630478 } else { basename(arg, n) }
+                let size = x86.fat.read_text(name, 165888)
+                if size > 512 {
+                    // read error\n
+                    text(8246765057466262898)
+                    text(684655)
+                } else {
+                    show(165888, size)
+                }
+            // run
+            } else if op == 7239026 {
+                let name = if end == n { 2327588404059918928 } else { basename(arg, n) }
+                let code = launch(name)
+                if code > 255 {
+                    // run error\n
+                    text(8030606864216388978)
+                    text(2674)
+                } else {
+                    // exit
+                    text(139392022629)
+                    if code >= 100 { x86.console.put((48 + code / 100).to_u8()) }
+                    if code >= 10 { x86.console.put((48 + (code / 10) % 10).to_u8()) }
+                    x86.console.put((48 + code % 10).to_u8())
+                    x86.console.put(10)
+                }
+            // write, put, mv, rm
+            } else if editing(op) {
+                // write
+                let ok = if op == 435744764535 {
+                    arg < n && save(2314885531442630478, arg, n - arg)
+                // put
+                } else if op == 7632240 {
+                    next + 1 < n && save(basename(arg, next), next + 1, n - next - 1)
+                // mv
+                } else if op == 30317 {
+                    x86.fat.rename(basename(arg, next), basename(next + 1, n))
+                } else {
+                    x86.fat.remove(basename(arg, n))
+                }
+                if ok {
+                    // saved\n
+                    text(11426315264371)
+                } else {
+                    // write error\n
+                    text(8243030313088414327)
+                    text(175271794)
+                }
+            } else {
+                // unknown\n
+                text(751669508295061109)
+            }
+            continue(cwd)
+        }
+    }
+}
+
+priv fn editing(op: u64) -> bool {
+    op == 435744764535 || op == 7632240 || op == 30317 || op == 28018
 }

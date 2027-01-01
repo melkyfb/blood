@@ -27,7 +27,7 @@ def expect(suffix):
     raise RuntimeError((suffix, log.read_bytes()))
 
 def type_line(line):
-    keys = {" ": "spc", "\n": "ret", "\b": "backspace", ".": "dot"}
+    keys = {" ": "spc", "\n": "ret", "\b": "backspace", ".": "dot", "/": "slash", "^": "up", "~": "down"}
     for c in line + "\n":
         key = "shift-" + c.lower() if c.isupper() else keys.get(c, c)
         result = command("human-monitor-command", **{"command-line": f"sendkey {key} 15"})
@@ -65,6 +65,11 @@ with tempfile.TemporaryDirectory() as tmp:
                 ("cat", b"new"), ("write hello", b"saved"), ("cat", b"hello"),
                 ("run", b"exit 42"), ("run answer", b"exit 17"),
                 ("run absent", b"run error"), ("run program", b"exit 42"), ("cat", b"Hello"), ("bad", b"unknown"),
+                ("put first two words", b"saved"), ("mv first next", b"saved"),
+                ("cat next", b"two words"), ("rm next", b"saved"), ("cat next", b"read error"),
+                ("cd ..", b"cd .."), ("ls", b"disk rom"), ("cd rom", b"cd rom"),
+                ("cat id", b"Blood"), ("cd /disk", b"cd /disk"), ("pwd", b"/disk"),
+                ("^", b"pwd\n/disk"), ("history", b"pwd\nhistory"),
                 ("clear", b"clear"), ("echo Blood", b"Blood"),
             ]:
                 type_line(line)

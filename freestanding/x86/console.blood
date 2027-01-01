@@ -63,6 +63,8 @@ pub fn key() -> u8 needs { x86.Ports, x86.Cpu, x86.Mmio } {
         let code = x86.Ports.in8(96)
         if (status & 224) != 0 { continue(false) }
         if code == 224 { continue(true) }
+        if extended && code == 72 { return 11 }
+        if extended && code == 80 { return 12 }
         if extended { continue(false) }
         if code == 42 || code == 54 || code == 170 || code == 182 {
             let mask: u8 = if (code & 127) == 42 { 1 } else { 2 }
