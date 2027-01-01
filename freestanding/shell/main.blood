@@ -12,10 +12,14 @@ fn text(word: u64) needs { x86.Mmio, x86.Ports } {
 
 /// Keep the command on one VGA row. Recall the last eight commands.
 @overflow(wrap)
-fn line() -> u64 needs { x86.Mmio, x86.Ports, x86.Cpu } {
+fn line() -> u64 needs { x86.Ring0, x86.Atomic, x86.Mmio, x86.Ports, x86.Cpu } {
     let count = x86.Mmio.read64(169976)
     loop (n: u64 = 0, depth: u64 = 0) {
-        let c = x86.console.key()
+        let c = x86.console.poll()
+        if c == 0 {
+            schedule()
+            continue(n, depth)
+        }
         if c == 10 {
             x86.console.put(c)
             if n != 0 {
@@ -234,6 +238,13 @@ priv fn history(count: u64) needs { x86.Mmio, x86.Ports } {
 pub fn main() -> u8 {
     provide { x86.Mmio, x86.Ring0, x86.Ports, x86.Atomic, x86.Cpu } {
         x86.Ring0.cli()
+        if x86.Ring0.role() == 1 {
+            let pid = x86.Atomic.load(170680)
+            if !x86.processes.run(pid) { return 1 }
+            return 2
+        }
+        x86.legacy.remap_masked()
+        x86.Atomic.store(170680, 0)
         if !x86.spaces.pool_init() { return 49 }
         x86.processes.init()
         x86.console.clear()
@@ -304,7 +315,7 @@ pub fn main() -> u8 {
                 if rest == 461497787439 || (cwd == 0 && rest == 1802725732) { continue(1) }
                 // /rom, rom
                 if rest == 1836020271 || (cwd == 0 && rest == 7171954) { continue(2) }
-                if cwd == 1 {
+                if cwd == 1 && x86.Atomic.load(170680) == 0 {
                     let child = basename(arg, n)
                     if x86.fat.mount() && x86.fat.enter(child) { continue(child) }
                 }
@@ -324,18 +335,63 @@ pub fn main() -> u8 {
             } else if cwd == 2 && op == 7627107 && rest == 25705 {
                 // Blood\n
                 text(11426482580546)
+            // jobs
+            } else if op == 1935830890 {
+                let pid = x86.Atomic.load(170680)
+                if pid == 0 {
+                    // idle\n
+                    text(44651275369)
+                } else {
+                    if x86.Ring0.result() == 0 {
+                        // running
+                        text(2334956330918245746)
+                    } else {
+                        // done
+                        text(139140689764)
+                    }
+                    number(pid)
+                }
+            // wait
+            } else if op == 1953063287 {
+                let pid = x86.Atomic.load(170680)
+                if pid == 0 {
+                    // idle\n
+                    text(44651275369)
+                } else {
+                    loop {
+                        if x86.Ring0.result() != 0 { break }
+                        schedule()
+                    }
+                    let saved = x86.diskfs.flush()
+                    let status = x86.processes.reap(pid)
+                    if x86.Ring0.rearm() != 1 { return 63 }
+                    x86.Atomic.store(170680, 0)
+                    if saved {
+                        // exit
+                        text(139392022629)
+                        number(status)
+                    } else {
+                        // write error\n
+                        text(8243030313088414327)
+                        text(175271794)
+                    }
+                }
             // ps
             } else if op == 29552 {
                 processes()
             // kill
             } else if op == 1819044203 {
-                if x86.processes.cancel(parse_pid(arg, n)) {
+                if x86.Atomic.load(170680) != parse_pid(arg, n) && x86.processes.cancel(parse_pid(arg, n)) {
                     // killed\n
                     text(2925136540625259)
                 } else {
                     // bad pid\n
                     text(748839368351048034)
                 }
+            } else if x86.Atomic.load(170680) != 0 {
+                // wait first\n
+                text(8244232882456453495)
+                text(685171)
             } else if cwd == 0 || cwd == 2 {
                 // unknown\n
                 text(751669508295061109)
@@ -370,6 +426,24 @@ pub fn main() -> u8 {
                 // use /disk\n
                 text(8316288340486091637)
                 text(2667)
+            // bg
+            } else if op == 26466 {
+                let pid = prepare(basename(arg, n))
+                if pid == 0 {
+                    // spawn error\n
+                    text(8243030351792926835)
+                    text(175271794)
+                } else if !x86.diskfs.attach() {
+                    x86.processes.cancel(pid)
+                    // mount error\n
+                    text(8243030377413046125)
+                    text(175271794)
+                } else {
+                    x86.Atomic.store(170680, pid)
+                    // job
+                    text(543321962)
+                    number(pid)
+                }
             // spawn
             } else if op == 474449277043 {
                 let pid = prepare(basename(arg, n))
@@ -448,5 +522,11 @@ priv fn short_name(name: u64) needs { x86.Mmio, x86.Ports } {
         if v == 0 || v.to_u8() == 32 { break }
         x86.console.put(v.to_u8())
         continue(v >> 8)
+    }
+}
+
+priv fn schedule() needs { x86.Atomic, x86.Ring0 } {
+    if x86.Atomic.load(170680) != 0 && x86.Ring0.result() == 0 {
+        x86.Ring0.yield_task()
     }
 }

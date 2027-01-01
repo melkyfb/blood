@@ -52,13 +52,22 @@ pub fn put(c: u8) needs { x86.Mmio, x86.Ports } {
 }
 
 /// PS/2 translated scan set 1, US keyboard. Consume releases and extended keys.
-@overflow(wrap)
 pub fn key() -> u8 needs { x86.Ports, x86.Cpu, x86.Mmio } {
+    loop {
+        let c = poll()
+        if c != 0 { return c }
+    }
+}
+
+/// Return zero while idle so the shell can schedule its peer.
+@overflow(wrap)
+pub fn poll() -> u8 needs { x86.Ports, x86.Cpu, x86.Mmio } {
     loop (extended: bool = false) {
         let status = x86.Ports.in8(100)
         if (status & 1) == 0 {
             x86.Cpu.pause()
-            continue(extended)
+            if extended { continue(true) }
+            return 0
         }
         let code = x86.Ports.in8(96)
         if (status & 224) != 0 { continue(false) }

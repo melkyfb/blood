@@ -82,6 +82,8 @@ with tempfile.TemporaryDirectory() as tmp:
                 ("kill 3", b"killed"), ("spawn program", b"pid 5"),
                 ("kill 3", b"bad pid"), ("kill 5", b"killed"), ("fg 8", b"exit 17"),
                 ("exec program", b"exit 42"), ("ps", b"NAME     STATE PID"),
+                ("bg answer", b"job 12"), ("echo live", b"live"), ("jobs", b"done 12"),
+                ("wait", b"exit 17"), ("bg answer", b"job 14"), ("wait", b"exit 17"), ("jobs", b"idle"),
                 ("mkdir docs", b"created"), ("mkdir docs", b"mkdir error"),
                 ("cd docs", b"cd docs"), ("pwd", b"/disk/DOCS"),
                 ("put todo persist", b"saved"), ("cd ..", b"cd .."),
