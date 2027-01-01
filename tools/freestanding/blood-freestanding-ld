@@ -7,6 +7,13 @@ input=${1:?missing IR directory}
 out=${2:?missing output path}
 script=${3:-${BLOOD_FS_LD_SCRIPT:-"$here/kernel.ld"}}
 cc=${BLOOD_CC:-clang}
+startup="$here/start.S"
+intrinsics="$here/x86_64.ll"
+if [[ ${BLOOD_FS_USER:-0} == 1 ]]; then
+    startup="$here/program.S"
+    script="$here/program.ld"
+    intrinsics="$here/program.ll"
+fi
 for tool in llvm-link llvm-dis opt llc "$cc" ld; do
     command -v "$tool" >/dev/null || { echo "Missing tool: $tool" >&2; exit 1; }
 done
@@ -47,7 +54,7 @@ NR == FNR {
         print "Unsupported freestanding dependency or instruction: " $0 > "/dev/stderr"
         exit 1
     }
-}' "$here/x86_64.ll" "$tmp/live.ll"
+}' "$intrinsics" "$tmp/live.ll"
 machine="$tmp/kernel.bc"
 if grep -q '^declare ' "$tmp/live.ll"; then
     grep -Fxq 'target triple = "x86_64-unknown-none-elf"' "$tmp/live.ll" || {
@@ -55,14 +62,14 @@ if grep -q '^declare ' "$tmp/live.ll"; then
         exit 1
     }
     machine="$tmp/machine.bc"
-    llvm-link --only-needed "$tmp/kernel.bc" "$here/x86_64.ll" -o "$machine"
+    llvm-link --only-needed "$tmp/kernel.bc" "$intrinsics" -o "$machine"
 fi
 opt -passes='internalize,globaldce,default<O2>,verify' -internalize-public-api-list=blood_entry \
     "$machine" -o "$tmp/optimized.bc"
 llc -mtriple=x86_64-unknown-none-elf -mcpu=x86-64 -mattr=-sse,-sse2,-mmx,-x87 \
     -relocation-model=static -code-model=small -filetype=obj "$tmp/optimized.bc" -o "$tmp/kernel.o"
 flags=(--target=x86_64-unknown-none-elf -ffreestanding -fno-pic -mno-red-zone -mcmodel=small -mgeneral-regs-only)
-"$cc" "${flags[@]}" -c "$here/start.S" -o "$tmp/start.o"
+"$cc" "${flags[@]}" -c "$startup" -o "$tmp/start.o"
 ld -m elf_x86_64 -static --fatal-warnings --no-undefined -T "$script" -o "$tmp/kernel.elf" "$tmp/start.o" "$tmp/kernel.o"
 # Publish only complete files. Keep the staging file on the destination filesystem.
 publish() {

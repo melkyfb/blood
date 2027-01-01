@@ -1,0 +1,1 @@
+Package { name: "program", entry: "program.main" }

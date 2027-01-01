@@ -435,3 +435,10 @@ entry:
   %v = call i64 @bfs_user(i64 %0)
   ret i64 %v
 }
+
+declare i64 @bfs_program(i64)
+define i64 @bfs_x64_program(i64) #0 {
+entry:
+  %v = call i64 @bfs_program(i64 %0)
+  ret i64 %v
+}

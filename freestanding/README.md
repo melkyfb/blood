@@ -322,3 +322,9 @@ and the user file must fit 8192 bytes. The Blood loader requires ELF64
 little-endian x86-64 ET_EXEC with a single RX PT_LOAD at file offset 4096,
 entry and virtual address 0x400000. It clears the rest of the 4 KiB page.
 No dynamic linker, relocations or writable data segments are supported.
+
+Set BLOOD_FS_USER=1 only for the program build. The linker then selects
+program.ld, the Ring 3 entry stub and a separate user intrinsic allowlist.
+The process kernel returns the Blood program's exit status through port
+0xe9. The disk builder accepts trusted test programs only. ELF validation
+does not make arbitrary machine code safe to run.

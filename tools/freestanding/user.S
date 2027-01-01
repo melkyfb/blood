@@ -19,6 +19,12 @@ user_idtr:
 .section .text
 .global bfs_user
 bfs_user:
+    xor %r8d, %r8d
+    jmp enter_space
+.global bfs_program
+bfs_program:
+    mov $1, %r8d
+enter_space:
     mov $-1, %rax
     cmp $1, %rdi
     ja 1f
@@ -54,10 +60,28 @@ bfs_user:
     lea user_syscall(%rip), %rax
     mov $0xee, %dl
     call set_gate
+    test %r8d, %r8d
+    jz copy_probe
+    lea user_idt+224(%rip), %rdi
+    lea user_fail(%rip), %rax
+    mov $0x8e, %dl
+    call set_gate
+    lea user_idt+2048(%rip), %rdi
+    lea program_exit(%rip), %rax
+    mov $0xee, %dl
+    call set_gate
+    jmp run_space
+program_exit:
+    cmp $1, %rax
+    jne user_fail
+    movzbl %dil, %eax
+    jmp restore_kernel
+copy_probe:
     lea user_code(%rip), %rsi
     mov $0x48000, %edi
     mov $(user_end-user_code), %ecx
     rep movsb
+run_space:
     lidt user_idtr(%rip)
     mov (%rsp), %eax
     shl $14, %eax

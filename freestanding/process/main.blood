@@ -5,7 +5,8 @@ pub fn main() -> u8 {
         x86.Ring0.cli()
         if !x86.spaces.init() { return 49 }
         if !x86.loader.load() { return 69 }
-        if x86.Mmio.read8(294912) != 195 || x86.Mmio.read8(299007) != 0 { return 50 }
-        76
+        let status = x86.Ring0.run_program(0)
+        if status > 255 || x86.Ring0.read_cr3() != 4096 { return 50 }
+        status.to_u8()
     }
 }

@@ -1,0 +1,4 @@
+namespace program
+
+/// This function runs on the private Ring 3 stack.
+pub fn main() -> u8 { 66 }
