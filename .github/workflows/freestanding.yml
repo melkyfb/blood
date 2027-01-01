@@ -3,7 +3,7 @@ on:
   push:
     branches: [feature/freestanding-target, develop, main]
   pull_request:
-    paths: ['freestanding/**', 'compiler/**', 'tools/freestanding/**', 'examples/bare-metal/**', '.github/workflows/freestanding.yml']
+    paths: ['.github/workflows/freestanding.yml', 'freestanding/**', 'compiler/**', 'tools/freestanding/**', 'examples/bare-metal/**']
 permissions:
   contents: read
 jobs:
@@ -37,4 +37,4 @@ jobs:
           export BLOOD_FS_COMPILER="$RUNNER_TEMP/blood-fs" BLOOD_STD_STORE=0
           tools/freestanding/compiler-test
           tools/freestanding/boot-test
-          tools/freestanding/hardware-test
+          tools/freestanding/abi-test

@@ -67,30 +67,6 @@ Each run must write exactly one byte to port 0xe9. The test stops the VM
 after four seconds because the program ends in HLT.
 An early exit or an incorrect byte fails the test.
 
-## Experimental BIOS disk
-
-The second boot path uses only a virtual IDE disk and SeaBIOS.
-It requires Python 3, GNU as and ld. The output must be a new file.
-
-```sh
-tools/freestanding/build
-tools/freestanding/disk kernel.elf kernel.img
-qemu-system-x86_64 -accel tcg -m 64M -nodefaults -display none -nic none \
-    -boot c -drive file=kernel.img,format=raw,if=ide -debugcon stdio
-```
-
-The console displays B and the guest remains in HLT. Use Ctrl+C to exit.
-The first sector reads 64 sectors through INT 13h, enables A20 and enters
-protected mode. It copies both segments to p_paddr, zero-fills the remainder up to
-p_memsz, sets up paging and enters long mode. The jump uses e_entry.
-The automated test also covers an ELF linked at 0x280000.
-
-Use only locally generated images that remain unmodified. Validation
-takes place during disk construction, and the boot sector trusts the bytes it reads.
-The format accepts up to 32 KiB of ELF and two ordered PT_LOAD segments,
-RX and RW between 2 and 4 MiB, with identical physical and virtual addresses.
-Initial paging is RWX. The image is for VM testing, without UEFI or Limine support.
-
 ## Direct ELF output from the fork compiler
 
 At the repository root, with the dependencies in the reproduction section,

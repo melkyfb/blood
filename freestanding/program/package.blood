@@ -1,5 +1,0 @@
-Package {
-    name: "program"
-    entry: "program.main"
-    ffi: Ffi { symbols: ["user_call", "user_io", "user_read", "user_write"] }
-}

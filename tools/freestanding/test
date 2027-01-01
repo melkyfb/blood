@@ -20,7 +20,7 @@ END { exit (bad || code != 1 || stack != 1) }'
 test "$(nm "$elf" | awk '$3 == "_start" {print $1}')" = 0000000000200000
 test -z "$(nm -u "$elf")"
 objdump -d "$elf" > "$tmp/start.asm"
-for instruction in lgdt ltr lretq lidt iretq; do grep -w "$instruction" "$tmp/start.asm" >/dev/null; done
+for instruction in cli cld call out hlt; do grep -w "$instruction" "$tmp/start.asm" >/dev/null; done
 grep -q 'mov.*\$0x42,%al' "$tmp/start.asm"
 sed 's/66/67/' "$src" > "$tmp/change.blood"
 ./build "$tmp/change.blood" "$tmp/second"
@@ -33,8 +33,8 @@ fi
 grep "Unsupported freestanding dependency" "$tmp/log" || { cat "$tmp/log"; exit 1; }
 test ! -e "$tmp/bad"
 
-# Even a valid ELF layout must leave the bootstrap frame pool available.
-sed 's/0x200000/0x3c0000/' kernel.ld > "$tmp/overlap.ld"
+# Check the upper bound of the smoke loader identity mapping.
+sed 's/0x200000/0x400000/' kernel.ld > "$tmp/overlap.ld"
 if ./build "$src" "$tmp/overlap" "$tmp/overlap.ld" >"$tmp/overlap.log" 2>&1; then exit 1; fi
-grep -q 'Kernel overlaps the bootstrap frame pool' "$tmp/overlap.log"
-echo 'PASS: rejected a kernel overlapping the frame pool'
+grep -q 'ELF exceeds the smoke loader mapping' "$tmp/overlap.log"
+echo 'PASS: rejected an ELF outside the smoke loader mapping'

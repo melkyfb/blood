@@ -296,14 +296,6 @@ entry:
   ret i16 %v
 }
 
-@pit_ticks = external global i64
-
-define i64 @bfs_x64_pit_ticks() #0 {
-entry:
-  %ticks = load volatile i64, ptr @pit_ticks, align 8
-  ret i64 %ticks
-}
-
 define void @bfs_x64_wait_irq() #0 {
 entry:
   call void asm sideeffect "sti; hlt; cli", "~{memory},~{flags}"()
@@ -326,13 +318,6 @@ entry:
   %upper = shl i64 %high, 32
   %v = or i64 %upper, %low
   ret i64 %v
-}
-
-declare void @bfs_prepare_ap()
-define void @bfs_x64_prepare_ap() #0 {
-entry:
-  call void @bfs_prepare_ap()
-  ret void
 }
 
 define internal ptr @atomic_address(i64 %address) #0 {
@@ -377,68 +362,4 @@ entry:
   %pair = cmpxchg ptr %p, i64 0, i64 1 acquire monotonic
   %old = extractvalue { i64, i1 } %pair, 0
   ret i64 %old
-}
-
-define i64 @bfs_x64_role() #0 {
-entry:
-  %v = call i64 asm sideeffect "movq %gs:16, $0", "=r,~{memory}"()
-  ret i64 %v
-}
-
-define i64 @bfs_x64_result() #0 {
-entry:
-  %v = call i64 asm sideeffect "movq %gs:24, $0", "=r,~{memory}"()
-  ret i64 %v
-}
-
-define void @bfs_x64_yield_task() #0 {
-entry:
-  call void asm sideeffect "int $$48", "~{memory}"()
-  ret void
-}
-
-define void @bfs_x64_start_preemption() #0 {
-entry:
-  call void asm sideeffect "movq $$1, %gs:32; sti", "~{memory}"()
-  ret void
-}
-
-define void @bfs_x64_stop_preemption() #0 {
-entry:
-  call void asm sideeffect "cli; movq $$0, %gs:32", "~{memory}"()
-  ret void
-}
-
-define i64 @bfs_x64_local_ticks() #0 {
-entry:
-  %v = call i64 asm sideeffect "movq %gs:40, $0", "=r,~{memory}"()
-  ret i64 %v
-}
-
-declare i64 @bfs_rearm()
-define i64 @bfs_x64_rearm() #0 {
-entry:
-  %v = call i64 @bfs_rearm()
-  ret i64 %v
-}
-
-declare i64 @bfs_private(i64, i64)
-define i64 @bfs_x64_swap_private(i64, i64) #0 {
-entry:
-  %v = call i64 @bfs_private(i64 %0, i64 %1)
-  ret i64 %v
-}
-
-declare i64 @bfs_user(i64)
-define i64 @bfs_x64_user_probe(i64) #0 {
-entry:
-  %v = call i64 @bfs_user(i64 %0)
-  ret i64 %v
-}
-
-declare i64 @bfs_program(i64)
-define i64 @bfs_x64_program(i64) #0 {
-entry:
-  %v = call i64 @bfs_program(i64 %0)
-  ret i64 %v
 }

@@ -9,11 +9,6 @@ script=${3:-${BLOOD_FS_LD_SCRIPT:-"$here/kernel.ld"}}
 cc=${BLOOD_CC:-clang}
 startup="$here/start.S"
 intrinsics="$here/x86_64.ll"
-if [[ ${BLOOD_FS_USER:-0} == 1 ]]; then
-    startup="$here/program.S"
-    script="$here/program.ld"
-    intrinsics="$here/program.ll"
-fi
 for tool in llvm-link llvm-dis opt llc "$cc" ld; do
     command -v "$tool" >/dev/null || { echo "Missing tool: $tool" >&2; exit 1; }
 done

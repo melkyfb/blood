@@ -1,3 +1,0 @@
-namespace answer
-
-pub fn main() -> u8 { 17 }
