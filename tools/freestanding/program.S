@@ -23,3 +23,4 @@ invalid_data:
 .ascii "/rom/id"
 .byte 0
 .ascii "/tmp/log"
+.ascii "/tmp/run/test"

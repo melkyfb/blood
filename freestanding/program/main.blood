@@ -96,6 +96,25 @@ fn files(pid: u64) -> bool needs { Kernel } {
     Kernel.write(buffer, 0)
     if Kernel.io(11, file, buffer, 8) != 6 || Kernel.read(buffer) != 66 { return false }
     if Kernel.call(13, file) != 0 || Kernel.io(11, file, buffer, 1) != 18446744073709551607 { return false }
+    if !dynamic_file(pid, buffer) { return false }
     // Leave the ROM descriptor open to verify cleanup on slot reuse.
     true
+}
+
+fn dynamic_file(pid: u64, buffer: u64) -> bool needs { Kernel } {
+    let path: u64 = 4202768
+    if pid == 2 {
+        if Kernel.io(15, 0, path, 13) != 18446744073709551614 { return false }
+        if Kernel.io(16, 0, path, 8) != 0 || Kernel.io(15, 0, path, 13) != 0 { return false }
+        if Kernel.io(15, 0, path, 13) != 18446744073709551599 { return false }
+    }
+    if Kernel.io(17, 0, path, 8) != 1 || Kernel.io(17, 0, path, 13) != 2 { return false }
+    let file = Kernel.io(10, 0, path, 13)
+    if file != 4 { return false }
+    if pid == 2 {
+        Kernel.write(buffer, 88)
+        if Kernel.io(12, file, buffer, 1) != 1 || Kernel.call(14, file) != 0 { return false }
+    }
+    Kernel.write(buffer, 0)
+    Kernel.io(11, file, buffer, 1) == 1 && Kernel.read(buffer) == 88 && Kernel.call(13, file) == 0
 }

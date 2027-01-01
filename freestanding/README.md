@@ -417,8 +417,8 @@ The process kernel mounts a read-only memory node at `/rom/id` and a
 shared 512-byte RAM file at `/tmp/log`. Paths are exact byte strings
 without a trailing NUL. Contents survive process exit but not reboot.
 The four descriptors per process (3–6) have independent offsets.
-A kernel lock serializes node access. This fixture has no directory
-traversal, file creation, block device or persistent storage.
+A kernel lock serializes node access. This fixture has no persistent
+storage for RAM nodes.
 
 | Call | RDI | RSI and RDX | Result |
 | --- | --- | --- | --- |
@@ -433,3 +433,9 @@ bad buffers, -24 for a full descriptor table, -28 for insufficient space
 and -30 for read-only writes. Oversized writes leave the file unchanged.
 The program checks independent cursors, EOF, slot reuse and cross-process
 visibility before reporting success.
+
+Calls 15 (create), 16 (mkdir) and 17 (kind) take a path in RSI/RDX.
+Kind returns 1 for directories and 2 for regular files. The RAM mount
+allows eight dynamic nodes under /tmp with alphanumeric path components
+and paths up to 63 bytes. The parent directory must already exist.
+Created files have 512 bytes of capacity and start empty.

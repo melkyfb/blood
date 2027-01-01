@@ -9,6 +9,10 @@ rom_bytes: .ascii "Blood\n"
 nodes:
     .quad rom_path, 7, rom_bytes, 6, 0
     .quad tmp_path, 8, 0x25000, 0, 512
+    .quad tmp_path, 4, 0, 0, -1
+    .quad rom_path, 4, 0, 0, -1
+dynamic_nodes:
+    .zero 8 * 40
 nodes_end:
 .balign 8
 vfs_lock: .quad 0
@@ -16,8 +20,10 @@ vfs_lock: .quad 0
 .section .text
 vfs_call:
     cmp $13, %rax
-    jae 1f
-    call check_buffer
+    jb 2f
+    cmp $14, %rax
+    jbe 1f
+2:  call check_buffer
     jc bad_buffer
 1:  push %r8
     push %r9
@@ -37,7 +43,9 @@ vfs_call:
     jz 2f
     pause
     jmp 1b
-2:  cmp $10, %rax
+2:  cmp $15, %rax
+    jae vfs_open
+    cmp $10, %rax
     je vfs_open
     sub $3, %rdi
     cmp $3, %rdi
@@ -85,6 +93,8 @@ vfs_write:
 1:  mov %rdx, %rax
     jmp vfs_done
 vfs_open:
+    test %rdx, %rdx
+    jz vfs_missing
     lea nodes(%rip), %r9
     lea nodes_end(%rip), %r10
     mov %rsi, %r11
@@ -98,9 +108,20 @@ vfs_open:
 2:  add $40, %r9
     cmp %r10, %r9
     jb 1b
+    cmp $15, %rax
+    je vfs_create
+    cmp $16, %rax
+    je vfs_create
+vfs_missing:
     mov $-2, %rax
     jmp vfs_done
-3:  mov $3, %eax
+3:  cmp $17, %rax
+    je vfs_kind
+    cmp $10, %rax
+    jne vfs_exists
+    cmpq $-1, 32(%r9)
+    je vfs_directory
+    mov $3, %eax
 4:  cmpq $0, (%r8)
     je 5f
     add $16, %r8
@@ -136,3 +157,91 @@ vfs_done:
     pop %r9
     pop %r8
     jmp process_return
+
+vfs_kind:
+    mov $2, %eax
+    cmpq $-1, 32(%r9)
+    jne vfs_done
+    dec %eax
+    jmp vfs_done
+vfs_exists:
+    mov $-17, %rax
+    jmp vfs_done
+vfs_directory:
+    mov $-21, %rax
+    jmp vfs_done
+
+# Only exact /tmp paths with nonempty alphanumeric components are mutable.
+# Directory records use capacity -1 and cannot become file descriptors.
+vfs_create:
+    cmp $6, %rdx
+    jb vfs_invalid
+    cmp $63, %rdx
+    ja vfs_invalid
+    cmpl $0x706d742f, (%r11)
+    jne vfs_readonly
+    cmpb $47, 4(%r11)
+    jne vfs_invalid
+    mov $4, %r8d
+    mov $5, %ecx
+1:  movzbl (%r11,%rcx), %edi
+    cmp $47, %edi
+    jne 2f
+    lea 1(%r8), %rsi
+    cmp %rsi, %rcx
+    je vfs_invalid
+    mov %rcx, %r8
+    jmp 3f
+2:  sub $48, %edi
+    cmp $9, %edi
+    jbe 3f
+    add $48, %edi
+    or $32, %edi
+    sub $97, %edi
+    cmp $25, %edi
+    ja vfs_invalid
+3:  inc %rcx
+    cmp %rdx, %rcx
+    jb 1b
+    dec %rcx
+    cmp %rcx, %r8
+    je vfs_invalid
+    lea nodes(%rip), %r9
+4:  cmpq $-1, 32(%r9)
+    jne 5f
+    cmp %r8, 8(%r9)
+    jne 5f
+    mov %r8, %rcx
+    mov %r11, %rsi
+    mov (%r9), %rdi
+    repe cmpsb
+    je 6f
+5:  add $40, %r9
+    cmp %r10, %r9
+    jb 4b
+    jmp vfs_missing
+6:  lea dynamic_nodes(%rip), %r9
+    mov $0x26000, %edi
+7:  cmpq $0, 8(%r9)
+    je 8f
+    add $576, %rdi
+    add $40, %r9
+    cmp %r10, %r9
+    jb 7b
+    jmp vfs_full
+8:  mov %rdi, (%r9)
+    mov %rdx, 8(%r9)
+    lea 64(%rdi), %r8
+    mov %r8, 16(%r9)
+    movq $512, 32(%r9)
+    cmp $16, %rax
+    jne 9f
+    movq $-1, 32(%r9)
+9:  mov %rdx, %rcx
+    mov %r11, %rsi
+    rep movsb
+    xor %eax, %eax
+    jmp vfs_done
+vfs_invalid:
+    mov $-22, %rax
+    jmp vfs_done

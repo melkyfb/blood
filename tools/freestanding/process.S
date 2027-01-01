@@ -79,7 +79,7 @@ process_call:
     mov %gs:48, %rsp
     cmp $10, %rax
     jb 2f
-    cmp $14, %rax
+    cmp $17, %rax
     jbe vfs_call
 2:
     cmp $8, %rax
