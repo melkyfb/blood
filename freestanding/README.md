@@ -313,3 +313,12 @@ frame through the supervisor alias. The probe must complete all three
 checks before returning. UVM signals success for both roots. This is a
 single-CPU test with trusted firmware and fixed code, not a loader or a
 security boundary for arbitrary programs.
+
+## Static user ELF profile
+
+The process disk uses disk --user to put a length at 0x15ff8 and a second
+ELF at 0x16000 in the BIOS staging area. The kernel must fit 24568 bytes
+and the user file must fit 8192 bytes. The Blood loader requires ELF64
+little-endian x86-64 ET_EXEC with a single RX PT_LOAD at file offset 4096,
+entry and virtual address 0x400000. It clears the rest of the 4 KiB page.
+No dynamic linker, relocations or writable data segments are supported.

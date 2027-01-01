@@ -1,0 +1,13 @@
+# Sourced by hardware-test with its private build directory and QEMU helper.
+(cd freestanding/process; "$BLOOD_FS_COMPILER" build --offline --target freestanding-x64 -o "$tmp/process.elf")
+printf '.global _start\n_start: ret\n' | as --64 -o "$tmp/program.o"
+ld -T "$here/program.ld" -o "$tmp/program.elf" "$tmp/program.o"
+disk --user "$tmp/program.elf" "$tmp/process.elf" "$tmp/process.img"
+boot 233 L process
+head -c 120 "$tmp/program.elf" > "$tmp/short"
+disk --user "$tmp/short" "$tmp/process.elf" "$tmp/short.img"
+boot 233 E short
+cp "$tmp/program.elf" "$tmp/rwx"
+printf '\007' | dd of="$tmp/rwx" bs=1 seek=68 conv=notrunc status=none
+disk --user "$tmp/rwx" "$tmp/process.elf" "$tmp/rwx.img"
+boot 233 E rwx

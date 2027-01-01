@@ -1,0 +1,28 @@
+namespace x86.loader
+
+/// BIOS profile: one static, page-aligned RX segment and a separate NX stack.
+/// Validate all extents before changing the shared code page.
+@overflow(wrap)
+pub fn load() -> bool needs { x86.Mmio } {
+    let size = x86.Mmio.read64(90104)
+    let p: u64 = 90112
+    if size < 120 || size > 8192 { return false }
+    if x86.Mmio.read32(p) != 1179403647 || x86.Mmio.read16(p + 4) != 258 { return false }
+    if x86.Mmio.read8(p + 6) != 1 || x86.Mmio.read16(p + 16) != 2 { return false }
+    if x86.Mmio.read16(p + 18) != 62 || x86.Mmio.read32(p + 20) != 1 { return false }
+    if x86.Mmio.read64(p + 24) != 4194304 || x86.Mmio.read64(p + 32) != 64 { return false }
+    if x86.Mmio.read16(p + 52) != 64 || x86.Mmio.read16(p + 54) != 56 || x86.Mmio.read16(p + 56) != 1 { return false }
+    if x86.Mmio.read32(p + 64) != 1 || x86.Mmio.read32(p + 68) != 5 { return false }
+    if x86.Mmio.read64(p + 72) != 4096 || x86.Mmio.read64(p + 80) != 4194304 { return false }
+    let bytes = x86.Mmio.read64(p + 96)
+    let memory = x86.Mmio.read64(p + 104)
+    if x86.Mmio.read64(p + 112) != 4096 || bytes == 0 || bytes > memory || memory > 4096 { return false }
+    if size < 4096 || bytes > size - 4096 { return false }
+    loop (i: u64 = 0) {
+        if i == 4096 { break }
+        let v: u8 = if i < bytes { x86.Mmio.read8(p + 4096 + i) } else { 0 }
+        x86.Mmio.write8(294912 + i, v)
+        continue(i + 1)
+    }
+    true
+}
