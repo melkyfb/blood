@@ -58,7 +58,14 @@ with tempfile.TemporaryDirectory() as tmp:
     try:
         assert "QMP" in json.loads(vm.stdout.readline())
         command("qmp_capabilities")
-        if len(sys.argv) == 3:
+        if os.getenv("BLOOD_REBOOT_TEST"):
+            expect(b"help\n> ")
+            type_line("cd docs")
+            expect(b"cd docs\n> ")
+            type_line("cat todo")
+            expect(b"persist\n> ")
+            print("PASS: persisted FAT32 subdirectory after reboot")
+        elif len(sys.argv) == 3:
             expect(b"help\n> ")
             for line, output in [
                 ("help", b"clear halt"), ("ls", b"NOTE.TXT\nPROGRAM.ELF\nANSWER.ELF"),
@@ -75,6 +82,10 @@ with tempfile.TemporaryDirectory() as tmp:
                 ("kill 3", b"killed"), ("spawn program", b"pid 5"),
                 ("kill 3", b"bad pid"), ("kill 5", b"killed"), ("fg 8", b"exit 17"),
                 ("exec program", b"exit 42"), ("ps", b"NAME     STATE PID"),
+                ("mkdir docs", b"created"), ("mkdir docs", b"mkdir error"),
+                ("cd docs", b"cd docs"), ("pwd", b"/disk/DOCS"),
+                ("put todo persist", b"saved"), ("cd ..", b"cd .."),
+                ("cd docs", b"cd docs"), ("cat todo", b"persist"), ("cd ..", b"cd .."),
                 ("clear", b"clear"), ("echo Blood", b"Blood"),
             ]:
                 type_line(line)

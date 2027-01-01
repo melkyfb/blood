@@ -14,3 +14,4 @@ with open(sys.argv[1], "rb") as disk:
     disk.seek(2081 * 512)
     assert disk.read(6) == b"Hello\n"
 PY
+BLOOD_REBOOT_TEST=1 timeout 25s keyboard-test "$tmp/shell.img" "$tmp/full.img"

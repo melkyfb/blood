@@ -9,6 +9,7 @@ pub fn mount() -> bool needs { x86.Ports, x86.Cpu, x86.Mmio } {
     if x86.Mmio.read16(163854) != 32 || x86.Mmio.read8(163856) != 2 { return false }
     if x86.Mmio.read16(163862) != 0 || x86.Mmio.read32(163876) != 1024 || x86.Mmio.read32(163884) != 2 { return false }
     if x86.Mmio.read8(163907) != 49 || x86.Mmio.read16(163908) != 18003 || x86.Mmio.read8(163910) != 66 { return false }
+    x86.Mmio.write64(167424, 2080)
     x86.ata.read(2080, 164352)
 }
 
@@ -55,7 +56,7 @@ pub fn save(size: u64) -> bool needs { x86.Ports, x86.Cpu, x86.Mmio } {
     if p == 0 || cluster(p) != 3 || following(3) < 268435448 { return false }
     if !x86.ata.write(2081, 165888) { return false }
     x86.Mmio.write32(p + 28, size.to_u32())
-    x86.ata.write(2080, 164352)
+    x86.ata.write(x86.Mmio.read64(167424), 164352)
 }
 
 /// Follow the fragmented PROGRAM.ELF chain into the existing ELF staging
@@ -245,7 +246,7 @@ pub fn put(name: u64, buffer: u64, size: u64) -> bool needs { x86.Ports, x86.Cpu
     if old == 3 {
         if size > 512 || !x86.ata.write(2081, buffer) { return false }
         x86.Mmio.write32(p + 28, size.to_u32())
-        return x86.ata.write(2080, 164352)
+        return x86.ata.write(x86.Mmio.read64(167424), 164352)
     }
     let c = build_chain(buffer, size)
     if c == 0 { return false }
@@ -258,7 +259,7 @@ pub fn put(name: u64, buffer: u64, size: u64) -> bool needs { x86.Ports, x86.Cpu
     x86.Mmio.write16(p + 20, (c >> 16).to_u16())
     x86.Mmio.write16(p + 26, c.to_u16())
     x86.Mmio.write32(p + 28, size.to_u32())
-    x86.ata.write(2080, 164352) && recycle(old)
+    x86.ata.write(x86.Mmio.read64(167424), 164352) && recycle(old)
 }
 
 /// Keep NOTE.TXT reserved for the legacy fixture.
@@ -266,7 +267,7 @@ pub fn rename(name: u64, target: u64) -> bool needs { x86.Ports, x86.Cpu, x86.Mm
     let p = lookup(name)
     if p == 0 || name == 2314885531442630478 || !valid(target) || lookup(target) != 0 { return false }
     x86.Mmio.write64(p, target)
-    x86.ata.write(2080, 164352)
+    x86.ata.write(x86.Mmio.read64(167424), 164352)
 }
 
 @overflow(wrap)
@@ -276,5 +277,62 @@ pub fn remove(name: u64) -> bool needs { x86.Ports, x86.Cpu, x86.Mmio } {
     let c = cluster(p)
     if c != 0 && (c < 4 || !walk(c, x86.Mmio.read32(p + 28).to_u64(), 0)) { return false }
     x86.Mmio.write8(p, 229)
-    x86.ata.write(2080, 164352) && recycle(c)
+    x86.ata.write(x86.Mmio.read64(167424), 164352) && recycle(c)
+}
+
+/// One directory level below the root. The parent of each child is cluster zero.
+@overflow(wrap)
+priv fn directory(name: u64) -> u64 needs { x86.Mmio } {
+    loop (p: u64 = 164352) {
+        if p == 164864 || x86.Mmio.read8(p) == 0 { return 0 }
+        if x86.Mmio.read64(p) == name && x86.Mmio.read32(p + 8) == 270540832 { return p }
+        continue(p + 32)
+    }
+}
+
+@overflow(wrap)
+priv fn dir_entry(p: u64, name: u64, c: u64) needs { x86.Mmio } {
+    x86.Mmio.write64(p, name)
+    x86.Mmio.write64(p + 8, 270540832)
+    x86.Mmio.write64(p + 16, 0)
+    x86.Mmio.write64(p + 24, 23585)
+    x86.Mmio.write16(p + 20, (c >> 16).to_u16())
+    x86.Mmio.write16(p + 26, c.to_u16())
+}
+
+@overflow(wrap)
+pub fn mkdir(name: u64) -> bool needs { x86.Mmio, x86.Ports, x86.Cpu } {
+    if !valid(name) || x86.Mmio.read64(167424) != 2080 || directory(name) != 0 { return false }
+    let p = loop (slot: u64 = 164352) {
+        if slot == 164864 { return false }
+        if x86.Mmio.read8(slot) == 0 || x86.Mmio.read8(slot) == 229 { break slot }
+        continue(slot + 32)
+    }
+    let c = allocate()
+    if c == 0 { return false }
+    loop (i: u64 = 0) {
+        if i == 512 { break }
+        x86.Mmio.write64(166912 + i, 0)
+        continue(i + 8)
+    }
+    dir_entry(166912, 2314885530818453550, c)
+    dir_entry(166944, 2314885530818457134, 0)
+    if !x86.ata.write(2078 + c, 166912) {
+        release(c)
+        return false
+    }
+    dir_entry(p, name, c)
+    x86.ata.write(2080, 164352)
+}
+
+@overflow(wrap)
+pub fn enter(name: u64) -> bool needs { x86.Mmio, x86.Ports, x86.Cpu } {
+    if !valid(name) || x86.Mmio.read64(167424) != 2080 { return false }
+    let p = directory(name)
+    if p == 0 { return false }
+    let c = cluster(p)
+    if c < 4 || following(c) < 268435448 || !x86.ata.read(2078 + c, 164352) { return false }
+    if x86.Mmio.read64(164352) != 2314885530818453550 || cluster(164352) != c || x86.Mmio.read64(164384) != 2314885530818457134 || cluster(164384) != 0 { return false }
+    x86.Mmio.write64(167424, 2078 + c)
+    true
 }

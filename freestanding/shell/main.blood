@@ -184,6 +184,11 @@ priv fn basename(start: u64, end: u64) -> u64 needs { x86.Mmio } {
 priv fn listing() needs { x86.Mmio, x86.Ports } {
     loop (p: u64 = 164352) {
         if p == 164864 || x86.Mmio.read8(p) == 0 { break }
+        if x86.Mmio.read8(p) != 229 && x86.Mmio.read8(p + 11) == 16 {
+            short_name(x86.Mmio.read64(p))
+            x86.console.put(47)
+            x86.console.put(10)
+        }
         if x86.Mmio.read8(p) != 229 && x86.Mmio.read8(p + 11) == 32 {
             loop (i: u64 = 0) {
                 if i == 11 { break }
@@ -275,7 +280,12 @@ pub fn main() -> u8 {
                 show(168448 + arg, n - arg)
             // pwd
             } else if op == 6584176 {
-                if cwd == 1 {
+                if cwd > 2 {
+                    // /disk/
+                    text(52138544292911)
+                    short_name(cwd)
+                    x86.console.put(10)
+                } else if cwd == 1 {
                     // /disk\n
                     text(11456614065199)
                 } else if cwd == 2 {
@@ -287,12 +297,17 @@ pub fn main() -> u8 {
                 }
             // cd
             } else if op == 25699 {
+                if cwd > 2 && rest == 11822 { continue(1) }
                 // /, ..
                 if rest == 47 || rest == 11822 { continue(0) }
                 // /disk, disk
                 if rest == 461497787439 || (cwd == 0 && rest == 1802725732) { continue(1) }
                 // /rom, rom
                 if rest == 1836020271 || (cwd == 0 && rest == 7171954) { continue(2) }
+                if cwd == 1 {
+                    let child = basename(arg, n)
+                    if x86.fat.mount() && x86.fat.enter(child) { continue(child) }
+                }
                 // bad path\n
                 text(7526748011450622306)
                 text(10)
@@ -321,12 +336,22 @@ pub fn main() -> u8 {
                     // bad pid\n
                     text(748839368351048034)
                 }
-            } else if cwd != 1 {
+            } else if cwd == 0 || cwd == 2 {
                 // unknown\n
                 text(751669508295061109)
-            } else if !x86.fat.mount() {
+            } else if !x86.fat.mount() || (cwd > 2 && !x86.fat.enter(cwd)) {
                 // no disk\n
                 text(750820659375927150)
+            // mkdir
+            } else if op == 491394460525 {
+                if x86.fat.mkdir(basename(arg, n)) {
+                    // created\n
+                    text(748834988574995043)
+                } else {
+                    // mkdir error\n
+                    text(8243030368738110317)
+                    text(175271794)
+                }
             // ls
             } else if op == 29548 {
                 listing()
@@ -341,6 +366,10 @@ pub fn main() -> u8 {
                 } else {
                     show(172032, size)
                 }
+            } else if cwd > 2 && !editing(op) {
+                // use /disk\n
+                text(8316288340486091637)
+                text(2667)
             // spawn
             } else if op == 474449277043 {
                 let pid = prepare(basename(arg, n))
@@ -411,4 +440,13 @@ priv fn editing(op: u64) -> bool {
 
 priv fn launching(op: u64) -> bool {
     op == 7239026 || op == 1667594341 || op == 26470
+}
+
+@overflow(wrap)
+priv fn short_name(name: u64) needs { x86.Mmio, x86.Ports } {
+    loop (v: u64 = name) {
+        if v == 0 || v.to_u8() == 32 { break }
+        x86.console.put(v.to_u8())
+        continue(v >> 8)
+    }
 }
