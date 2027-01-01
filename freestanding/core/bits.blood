@@ -1,0 +1,7 @@
+namespace core.bits
+
+pub fn low_byte(word: u16) -> u8 { word.to_u8() }
+pub fn high_byte(word: u16) -> u8 { (word >> 8).to_u8() }
+pub fn contains_all(value: u64, mask: u64) -> bool { (value & mask) == mask }
+pub fn with_bits(value: u64, mask: u64) -> u64 { value | mask }
+pub fn without_bits(value: u64, mask: u64) -> u64 { value & (mask ^ 18446744073709551615) }

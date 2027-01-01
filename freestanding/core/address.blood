@@ -1,0 +1,10 @@
+namespace core.address
+
+/// Return zero for invalid widths, wrapping ranges or unaligned registers.
+@overflow(wrap)
+pub fn register(base: u64, size: u64, offset: u64, width: u64) -> u64 {
+    if base == 0 || width > 8 || !core.math.fits(offset, width, size) { return 0 }
+    let address = base + offset
+    if address < base || !core.align.aligned(address, width) { return 0 }
+    address
+}

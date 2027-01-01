@@ -1,0 +1,40 @@
+name: Blood Freestanding
+on:
+  push:
+    branches: [feature/freestanding-target, develop, main]
+  pull_request:
+    paths: ['.github/workflows/freestanding.yml', 'freestanding/**', 'compiler/**', 'tools/freestanding/**', 'examples/bare-metal/**']
+permissions:
+  contents: read
+jobs:
+  elf:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-blood
+        with:
+          version: '0.0.28'
+          cache: 'false'
+      - uses: ./.github/actions/install-clang-23
+        with:
+          packages: clang-23 llvm-23
+      - run: echo "/usr/lib/llvm-23/bin" >> "$GITHUB_PATH"
+      - run: tools/freestanding/test
+      - name: Install QEMU and SeaBIOS
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 seabios
+      - run: tools/freestanding/boot-test
+      - name: Build the fork and exercise the typed IR export
+        env:
+          BLOOD_JOBS: '2'
+        run: |
+          blood build --dev blood.drive.main -o "$RUNNER_TEMP/blood-fs"
+          unset BLOOD_TOOLCHAIN
+          export BLOOD_FS_COMPILER="$RUNNER_TEMP/blood-fs" BLOOD_STD_STORE=0
+          tools/freestanding/compiler-test
+          tools/freestanding/boot-test
+          tools/freestanding/abi-test

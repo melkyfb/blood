@@ -1,0 +1,13 @@
+namespace x86
+
+/// Callers must supply mapped device addresses. Null or unaligned access traps.
+pub extern service Mmio {
+    fn read8(address: u64) -> u8 = "bfs_x64_mmio_read8"
+    fn write8(address: u64, value: u8) = "bfs_x64_mmio_write8"
+    fn read16(address: u64) -> u16 = "bfs_x64_mmio_read16"
+    fn write16(address: u64, value: u16) = "bfs_x64_mmio_write16"
+    fn read32(address: u64) -> u32 = "bfs_x64_mmio_read32"
+    fn write32(address: u64, value: u32) = "bfs_x64_mmio_write32"
+    fn read64(address: u64) -> u64 = "bfs_x64_mmio_read64"
+    fn write64(address: u64, value: u64) = "bfs_x64_mmio_write64"
+}

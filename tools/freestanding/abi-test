@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -euo pipefail
+: "${BLOOD_FS_COMPILER:?use the absolute path to the fork compiler}"
+cd "$(dirname "$0")/../.."
+here="$PWD/tools/freestanding"
+export PATH="$here:$PATH" LC_ALL=C
+unset BLOOD_DB
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+
+# The hosted test harness supplies std.test.Asserts only to this isolated copy.
+cp -R freestanding/core "$tmp/core"
+cp freestanding/tests/core_tests.blood "$tmp/core/"
+(cd "$tmp/core"; unset BLOOD_STD_STORE; blood test)
+export BLOOD_STD_STORE=0
+(cd freestanding; "$BLOOD_FS_COMPILER" check; "$BLOOD_FS_COMPILER" lint)
+# Compile every implementation, even those deliberately not called during boot.
+llc -filetype=obj "$here/x86_64.ll" -o "$tmp/all.o"
+objdump -d "$tmp/all.o" > "$tmp/all.asm"
+for reg in al ax eax; do
+    grep -Eq "in +\(%dx\),%$reg$" "$tmp/all.asm"
+    grep -Eq "out +%$reg,\(%dx\)$" "$tmp/all.asm"
+done
+echo 'PASS: IN/OUT 8, 16 and 32 bits'
+
+# A forged declaration with the right name but the wrong port width must fail.
+cat > "$tmp/bad.ll" <<'IR'
+target triple = "x86_64-unknown-none-elf"
+declare zeroext i8 @bfs_x64_in8(i32)
+define i8 @blood_entry() {
+    %v = call zeroext i8 @bfs_x64_in8(i32 233)
+    ret i8 %v
+}
+IR
+if blood-freestanding-ld "$tmp/bad.ll" "$tmp/bad.elf" >"$tmp/log" 2>&1; then exit 1; fi
+grep -q 'Unsupported freestanding dependency.*bfs_x64_in8' "$tmp/log"
+test ! -e "$tmp/bad.elf"
+echo 'PASS: rejected mismatched port ABI'

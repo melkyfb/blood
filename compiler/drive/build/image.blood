@@ -2,7 +2,18 @@
 /// file paths or tool processes, and emission never opens a workspace.
 namespace blood.drive;
 
+priv fn freestanding_x64(target: str) -> bool {
+    target == "freestanding-x64" || target == compiler.FREESTANDING_X64
+}
+
+priv fn freestanding_ir_request(cmd: Command) -> bool {
+    let .Build { target, emit_ir: true, kind: .Executable, .. } = cmd else { return false }
+    freestanding_x64(target)
+}
+
 fn qv2_target_triple(cmd: Command) -> str {
+    // Reuse SysV x64 only for the intermediate query. Never redirect a link or run.
+    if freestanding_ir_request(cmd) { return blood.drive_core.LINUX_X64.triple() }
     match cmd {
         .Build { target, .. } if target != "" => resolve_cli_target(target)
         .Run { target, .. } if target != "" => resolve_cli_target(target)
@@ -26,10 +37,11 @@ fn qv2_native(cmd: Command, target: str) -> bool needs { std.os.Libc } {
     // Test invocation, its selection, its receipt and its native child. A state ABI or a C header
     // asks for a link the direct image backends do not publish, so those builds take the
     // receipt-and-link path.
-    let .Build { dev: true, strip_blame: false, emit_ir: false, kind: .Executable, state_type, emit_header, sanitizer: compiler.Sanitizer.None, opt, .. } = cmd else { return false }
+    let .Build { dev: true, trap: compiler.TrapMode.Blame, emit_ir: false, kind: .Executable, state_type, emit_header, sanitizer: compiler.Sanitizer.None, opt, .. } = cmd else { return false }
     if state_type is .Some(_) || emit_header is .Some(_) { return false }
     if opt is .Some(lvl) && blood.drive_core.opt_level_is_optimized(lvl) { return false }
-    let opts = blood.emit.ConductBuildOptions { symbols: cmd is .Build { symbols: true, .. } }
+    let has_symbols = cmd is .Build { symbols, .. } && symbols.is_enabled()
+    let opts = blood.emit.ConductBuildOptions { symbols: has_symbols }
     blood.emit.dev_x64_candidate(.Dev, target, opts) || blood.emit.dev_arm64_candidate(.Dev, target, opts)
 }
 

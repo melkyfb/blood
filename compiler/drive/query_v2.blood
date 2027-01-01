@@ -920,6 +920,9 @@ pub fn dispatch_query_v2(inv: CliInvocation, identity: blood.emit.BinaryIdentity
             Result.Err { error } => return cli_usage_refusal(error, inv.format)
         }
         provide { std.sys.SystemFs, std.sys.SystemProcess, std.os.Libc } {
+            if run_inv.cmd is .Build { target, emit_ir: false, kind: .Executable, .. } && freestanding_x64(target) {
+                return freestanding_build(run_inv, root, mut lib, identity, mut prof)?
+            }
             qv2_run_in(run_inv, root, mut lib, identity, mut prof, true)?
         }
     } catch {
