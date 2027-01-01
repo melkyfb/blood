@@ -336,3 +336,10 @@ returns the current identifier and call 1 exits. Unknown calls return
 checks both user return addresses before SYSRET and resets user flags.
 The fixture saves and restores EFER, STAR, LSTAR, FMASK, RSP0 and CR3.
 User interrupts remain disabled. The original INT 0x80 probe is separate.
+
+The process fixture manages two address spaces. PID bit zero selects a
+slot. Higher bits hold its generation. The bootstrap CPU creates and
+reaps processes, clearing the private page before reuse. One assigned
+worker advances each ready process through running and exited states.
+Call 0 returns the PID. Reaping consumes the exit status once. The test
+exercises capacity, premature reaping, reuse and stale PID rejection.

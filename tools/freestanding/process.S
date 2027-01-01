@@ -1,11 +1,11 @@
 # Fixed application ABI. The kernel and user roots share supervisor code.
-# GS+48 holds the saved kernel stack, +56 the space, +72 the user RSP.
+# GS+48 holds the saved kernel stack, +56 the PID, +72 the user RSP.
 .section .text
 .global bfs_program
 bfs_program:
     mov $-1, %rax
-    cmp $1, %rdi
-    ja 9f
+    cmp $2, %rdi
+    jb 9f
     pushfq
     cli
     push %rbx
@@ -44,6 +44,7 @@ bfs_program:
     mov %rsp, %gs:48
     mov %gs:80, %rax
     mov %rsp, 4(%rax)
+    and $1, %edi
     shl $14, %edi
     add $0x40000, %edi
     mov %rdi, %cr3

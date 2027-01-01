@@ -7,7 +7,8 @@ pub extern service Kernel {
 pub fn main() -> u8 {
     provide { Kernel } {
         if Kernel.call(99, 0) != 18446744073709551578 { return 49 }
-        if Kernel.call(0, 0) != 0 { return 50 }
-        66
+        let pid = Kernel.call(0, 0)
+        if pid < 2 { return 50 }
+        pid.to_u8()
     }
 }

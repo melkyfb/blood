@@ -1,12 +1,21 @@
 namespace process
 
 pub fn main() -> u8 {
-    provide { x86.Mmio, x86.Ring0, x86.Ports } {
+    provide { x86.Mmio, x86.Ring0, x86.Ports, x86.Atomic } {
         x86.Ring0.cli()
         if !x86.spaces.init() { return 49 }
         if !x86.loader.load() { return 69 }
-        let status = x86.Ring0.run_program(0)
-        if status > 255 || x86.Ring0.read_cr3() != 4096 { return 50 }
-        status.to_u8()
+        x86.processes.init()
+        let a = x86.processes.spawn()
+        let b = x86.processes.spawn()
+        if a != 2 || b != 3 || x86.processes.spawn() != 0 { return 51 }
+        if x86.processes.reap(a) != 256 { return 52 }
+        if !x86.processes.run(a) || !x86.processes.run(b) { return 50 }
+        if x86.processes.reap(a) != a || x86.processes.reap(b) != b { return 53 }
+        let c = x86.processes.spawn()
+        if c == a || x86.processes.run(a) || x86.processes.reap(a) != 256 { return 54 }
+        if !x86.processes.run(c) || x86.processes.reap(c) != c { return 55 }
+        if x86.Ring0.read_cr3() != 4096 { return 56 }
+        66
     }
 }
