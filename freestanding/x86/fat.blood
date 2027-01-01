@@ -134,3 +134,83 @@ pub fn allocate() -> u64 needs { x86.Ports, x86.Cpu, x86.Mmio } {
 pub fn release(c: u64) -> bool needs { x86.Ports, x86.Cpu, x86.Mmio } {
     c >= 4 && following(c) >= 268435448 && change(c, 0)
 }
+
+/// Text names use one to eight uppercase alphanumeric bytes, space padded.
+@overflow(wrap)
+priv fn valid(name: u64) -> bool {
+    loop (v: u64 = name, n: u64 = 0, pad: bool = false) {
+        if n == 8 { return true }
+        let c = v.to_u8()
+        if c == 32 {
+            if n == 0 { return false }
+            continue(v >> 8, n + 1, true)
+        }
+        if pad || !((c >= 65 && c <= 90) || (c >= 48 && c <= 57)) { return false }
+        continue(v >> 8, n + 1, false)
+    }
+}
+
+pub fn lookup(name: u64) -> u64 needs { x86.Mmio } {
+    if !valid(name) { return 0 }
+    find(name, 22612, 84)
+}
+
+/// Text files use one sector each. A zero-length file owns no cluster.
+@overflow(wrap)
+pub fn read_text(name: u64, buffer: u64) -> u64 needs { x86.Ports, x86.Cpu, x86.Mmio } {
+    let p = lookup(name)
+    if p == 0 { return 513 }
+    let size = x86.Mmio.read32(p + 28).to_u64()
+    let c = cluster(p)
+    if size == 0 && c == 0 { return 0 }
+    if size > 512 || following(c) < 268435448 || !x86.ata.read(2078 + c, buffer) { return 513 }
+    size
+}
+
+@overflow(wrap)
+pub fn put(name: u64, buffer: u64, size: u64) -> bool needs { x86.Ports, x86.Cpu, x86.Mmio } {
+    if !valid(name) || size == 0 || size > 512 { return false }
+    let found = lookup(name)
+    let p = loop (slot: u64 = 164352) {
+        if found != 0 { break found }
+        if slot == 164864 { return false }
+        let first = x86.Mmio.read8(slot)
+        if first == 0 || first == 229 { break slot }
+        continue(slot + 32)
+    }
+    let old = if found == 0 { 0 } else { cluster(p) }
+    if old != 0 && following(old) < 268435448 { return false }
+    let c = if old == 0 { allocate() } else { old }
+    if c == 0 { return false }
+    if !x86.ata.write(2078 + c, buffer) {
+        if old == 0 { release(c) }
+        return false
+    }
+    if found == 0 {
+        x86.Mmio.write64(p, name)
+        x86.Mmio.write64(p + 8, 542398548)
+        x86.Mmio.write64(p + 16, 0)
+        x86.Mmio.write16(p + 24, 23585)
+    }
+    x86.Mmio.write16(p + 20, (c >> 16).to_u16())
+    x86.Mmio.write16(p + 26, c.to_u16())
+    x86.Mmio.write32(p + 28, size.to_u32())
+    x86.ata.write(2080, 164352)
+}
+
+/// Keep NOTE.TXT reserved for the legacy fixture.
+pub fn rename(name: u64, target: u64) -> bool needs { x86.Ports, x86.Cpu, x86.Mmio } {
+    let p = lookup(name)
+    if p == 0 || name == 2314885531442630478 || !valid(target) || lookup(target) != 0 { return false }
+    x86.Mmio.write64(p, target)
+    x86.ata.write(2080, 164352)
+}
+
+pub fn remove(name: u64) -> bool needs { x86.Ports, x86.Cpu, x86.Mmio } {
+    let p = lookup(name)
+    if p == 0 || name == 2314885531442630478 { return false }
+    let c = cluster(p)
+    if c != 0 && (c < 4 || following(c) < 268435448) { return false }
+    x86.Mmio.write8(p, 229)
+    x86.ata.write(2080, 164352) && (c == 0 || release(c))
+}
