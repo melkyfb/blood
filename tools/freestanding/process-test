@@ -3,6 +3,9 @@
 (cd freestanding/program; BLOOD_FS_USER=1 "$BLOOD_FS_COMPILER" build --offline --target freestanding-x64 -o "$tmp/program.elf")
 disk --user "$tmp/program.elf" "$tmp/process.elf" "$tmp/process.img"
 boot 233 B process
+(args+=(-smp 2); boot 233 IPC process)
+(args+=(-smp 4); boot 233 IPC process)
+(args+=(-smp 8); boot 233 IPC process)
 head -c 120 "$tmp/program.elf" > "$tmp/short"
 disk --user "$tmp/short" "$tmp/process.elf" "$tmp/short.img"
 boot 233 E short

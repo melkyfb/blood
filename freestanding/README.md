@@ -352,3 +352,25 @@ for a full inbox. Call 3 atomically consumes one byte or returns 0 for an
 empty inbox. The kernel clears the inbox when creating a process. Reaping
 and slot reuse occur only after both workers finish. No user pointers cross
 this ABI.
+
+### SMP process test
+
+With one CPU the disk emits B after sequential IPC and PID reuse checks.
+With 2, 4 or 8 CPUs the bootstrap CPU and one secondary claim distinct
+queue entries. Each switches to its local worker stack, installs a distinct
+CR3 and runs the same user ELF. The two processes exchange a request and
+reply. IPC indicates both statuses matched, both tasks were destroyed
+and both workers restored the boot address space. Additional CPUs park.
+These user tasks run to exit with IF clear. Kernel timer preemption is
+tested separately and is not enabled across this user transition.
+
+From the repository root with the fork compiler and linker on PATH:
+
+```sh
+(cd freestanding/program && BLOOD_FS_USER=1 "$BLOOD_FS_COMPILER" build --offline --target freestanding-x64 -o ../../program.elf)
+(cd freestanding/process && "$BLOOD_FS_COMPILER" build --offline --target freestanding-x64 -o ../../process.elf)
+tools/freestanding/disk --user program.elf process.elf process.img
+qemu-system-x86_64 -accel tcg -m 64M -smp 4 -display none -nodefaults -drive file=process.img,format=raw,if=ide -debugcon stdio
+```
+
+The CPU halts after the diagnostic bytes. Stop QEMU after reading them.

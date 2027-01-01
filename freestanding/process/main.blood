@@ -1,8 +1,17 @@
 namespace process
 
+@overflow(wrap)
 pub fn main() -> u8 {
-    provide { x86.Mmio, x86.Ring0, x86.Ports, x86.Atomic } {
+    provide { x86.Mmio, x86.Ring0, x86.Ports, x86.Atomic, x86.Cpu } {
         x86.Ring0.cli()
+        if x86.Ring0.role() == 1 { return execute() }
+        if (x86.Ring0.apic_base() & 256) == 0 {
+            let h = x86.tasks.claim()
+            if h == 0 { return 2 }
+            if !dispatch(h) { return 57 }
+            x86.Atomic.store(136456, 1)
+            return 2
+        }
         if !x86.spaces.init() { return 49 }
         if !x86.loader.load() { return 69 }
         x86.processes.init()
@@ -16,6 +25,51 @@ pub fn main() -> u8 {
         if c == a || x86.processes.run(a) || x86.processes.reap(a) != 256 { return 54 }
         if !x86.processes.run(c) || x86.processes.reap(c) != c { return 55 }
         if x86.Ring0.read_cr3() != 4096 { return 56 }
-        66
+        let n = x86.acpi.discover()
+        if n == 1 { return 66 }
+        if n < 2 || !x86.apic.init() { return 58 }
+        x86.tasks.init()
+        let sender = x86.processes.spawn()
+        let receiver = x86.processes.spawn()
+        let first = x86.tasks.create(sender)
+        let second = x86.tasks.create(receiver)
+        if !x86.tasks.publish(0, first) || !x86.tasks.publish(1, second) { return 59 }
+        loop (i: u64 = 2) {
+            if i == 32 { break }
+            x86.Atomic.store(136192 + i * 8, 0)
+            continue(i + 1)
+        }
+        x86.Atomic.store(136448, 0)
+        x86.Atomic.store(136456, 0)
+        x86.Atomic.store(22784, 0)
+        if !x86.apic.start(n) { return 60 }
+        let local = x86.tasks.claim()
+        x86.Atomic.store(22784, 1)
+        if !dispatch(local) { return 61 }
+        loop {
+            if x86.Atomic.load(136456) == 1 { break }
+            x86.Cpu.pause()
+        }
+        if !x86.tasks.destroy(first, sender) || !x86.tasks.destroy(second, receiver) { return 62 }
+        if x86.processes.reap(sender) != sender || x86.processes.reap(receiver) != receiver { return 63 }
+        x86.Ports.out8(233, 73)
+        x86.Ports.out8(233, 80)
+        67
     }
+}
+
+@overflow(wrap)
+fn dispatch(handle: u64) -> bool needs { x86.Atomic, x86.Ring0, x86.Mmio } {
+    if !x86.tasks.start(handle) { return false }
+    x86.Atomic.store(131072 + x86.apic.id().to_u64() * 8, handle)
+    x86.Ring0.yield_task()
+    x86.Ring0.result() == 258 && x86.Ring0.read_cr3() == 4096
+}
+
+@overflow(wrap)
+fn execute() -> u8 needs { x86.Atomic, x86.Ring0, x86.Mmio } {
+    let handle = x86.Atomic.load(131072 + x86.apic.id().to_u64() * 8)
+    let pid = x86.tasks.input(handle)
+    if !x86.processes.run(pid) || !x86.tasks.finish(handle, pid) { return 64 }
+    2
 }

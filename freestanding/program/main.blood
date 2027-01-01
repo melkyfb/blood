@@ -15,9 +15,22 @@ pub fn main() -> u8 {
             if Kernel.call(2, 78) != 18446744073709551605 { return 53 }
         } else if pid == 3 {
             if Kernel.call(3, 0) != 77 || Kernel.call(3, 0) != 0 { return 54 }
+        } else if pid == 6 {
+            if Kernel.call(2, 81) != 0 || receive() != 82 { return 56 }
+        } else if pid == 5 {
+            if receive() != 81 || Kernel.call(2, 82) != 0 { return 57 }
         } else {
             if Kernel.call(2, 77) != 18446744073709551613 { return 55 }
         }
         pid.to_u8()
+    }
+}
+
+@overflow(wrap)
+fn receive() -> u64 needs { Kernel } {
+    loop (i: u64 = 0) {
+        let message = Kernel.call(3, 0)
+        if message != 0 || i == 1000000 { return message }
+        continue(i + 1)
     }
 }
