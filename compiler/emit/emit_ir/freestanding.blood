@@ -21,7 +21,8 @@ priv fn freestanding_entry(prog: blood.query.ClosedBundle, link: NativeLinkSpec,
     }
     let syms = emit_unit_syms(prog.units[entry_unit].id, emit_program_label_map(prog))?
     let sym = syms.fn_sym.raw
-    let ir = compiler.target_header(.X86_64Linux, compiler.FREESTANDING_X64)
+    let ir = ""
+    compiler.push_target_header(mut ir, .X86_64Linux, compiler.FREESTANDING_X64)
     ir.push("declare hidden fastcc i8 $sym()\n")
     ir.push("define i8 @blood_entry() nounwind noredzone {\n")
     ir.push("  %value = call fastcc i8 $sym()\n  ret i8 %value\n}\n")
