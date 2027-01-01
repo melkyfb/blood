@@ -401,3 +401,12 @@ the data base. Buffer operations require a present user-writable page
 and a range contained in [0x402000, 0x403000). Invalid ranges return -14.
 The user fixture checks null, cross-page and oversized requests before
 writing USR. Never put sensitive data on this diagnostic console.
+
+### Buffered IPC
+
+Calls 8 and 9 send to the paired peer and receive from the local FIFO.
+Each inbox has one writer and one reader and holds four messages of
+1–64 bytes. Success returns the copied length. Empty reads and full
+writes return -11. A short destination returns -90 without consuming
+the message. The producer publishes the tail after copying the bytes.
+The single-byte mailbox remains independent.

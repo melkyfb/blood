@@ -77,6 +77,10 @@ process_call:
     swapgs
     mov %rsp, %gs:72
     mov %gs:48, %rsp
+    cmp $8, %rax
+    je message_io
+    cmp $9, %rax
+    je message_io
     cmp $5, %rax
     je current_cpu
     cmp $6, %rax
@@ -217,3 +221,4 @@ process_exit:
     pop %rbx
     popfq
     ret
+#include "messages.S"
